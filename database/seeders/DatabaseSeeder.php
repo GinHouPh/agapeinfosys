@@ -29,6 +29,7 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             DesignThemeSeeder::class,
             TemplateSeeder::class,
+            CrmSeeder::class,
         ]);
     }
 }

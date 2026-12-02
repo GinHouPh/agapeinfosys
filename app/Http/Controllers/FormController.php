@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\RendersBuilderPages;
 use App\Models\Form;
 use App\Models\FormField;
 use App\Models\FormSubmission;
+use App\Services\Crm\CrmLeadCaptureService;
 use App\Services\FormConditionService;
 use App\Services\FormSubmissionNotifier;
 use Illuminate\Http\RedirectResponse;
@@ -143,6 +144,7 @@ class FormController extends Controller
         ]);
 
         $this->notifier->notify($form, $submission);
+        app(CrmLeadCaptureService::class)->captureFromFormSubmission($submission, $request);
 
         if (is_string($form->redirect_url) && $form->redirect_url !== '') {
             return redirect()

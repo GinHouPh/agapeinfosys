@@ -50,6 +50,27 @@
                 <p class="admin-sidebar__heading px-4 pt-6 pb-2 font-display text-[11px] tracking-[0.24em] text-muted uppercase">Showcase</p>
                 <x-admin-link :href="route('admin.showcase-projects.index')" :active="request()->routeIs('admin.showcase-projects.*')" label="Projects" icon="showcase" permission="showcase.manage" />
 
+                <p class="admin-sidebar__heading px-4 pt-6 pb-2 font-display text-[11px] tracking-[0.24em] text-muted uppercase">CRM</p>
+                <x-admin-link :href="route('admin.crm.dashboard')" :active="request()->routeIs('admin.crm.dashboard')" label="CRM Overview" icon="dashboard" permission="crm.dashboard.view" />
+                <x-admin-link :href="route('admin.crm.leads.index')" :active="request()->routeIs('admin.crm.leads.*')" label="Leads" icon="traffic" permission="crm.leads.manage" />
+                <x-admin-link :href="route('admin.crm.contacts.index')" :active="request()->routeIs('admin.crm.contacts.*')" label="Contacts" icon="users" permission="crm.contacts.manage" />
+                <x-admin-link :href="route('admin.crm.companies.index')" :active="request()->routeIs('admin.crm.companies.*')" label="Companies" icon="business" permission="crm.contacts.manage" />
+                <x-admin-link :href="route('admin.crm.deals.index')" :active="request()->routeIs('admin.crm.deals.index', 'admin.crm.deals.create', 'admin.crm.deals.show', 'admin.crm.deals.edit')" label="Deals" icon="cases" permission="crm.deals.manage" />
+                <x-admin-link :href="route('admin.crm.deals.pipeline')" :active="request()->routeIs('admin.crm.deals.pipeline')" label="Sales Pipeline" icon="pipeline" permission="crm.deals.manage" />
+                <x-admin-link :href="route('admin.crm.activities.index')" :active="request()->routeIs('admin.crm.activities.*')" label="Activities" icon="activity" permission="crm.activities.manage" />
+                <x-admin-link :href="route('admin.crm.calendar.index')" :active="request()->routeIs('admin.crm.calendar.*')" label="Calendar" icon="calendar" permission="crm.activities.manage" />
+                <x-admin-link :href="route('admin.crm.communications.index')" :active="request()->routeIs('admin.crm.communications.*', 'admin.crm.email-templates.*')" label="Communications" icon="messages" permission="crm.activities.manage" />
+                <x-admin-link :href="route('admin.crm.quotations.index')" :active="request()->routeIs('admin.crm.quotations.*')" label="Quotations" icon="forms" permission="crm.sales_docs.manage" />
+                <x-admin-link :href="route('admin.crm.proposals.index')" :active="request()->routeIs('admin.crm.proposals.*')" label="Proposals" icon="pages" permission="crm.sales_docs.manage" />
+                <x-admin-link :href="route('admin.crm.contracts.index')" :active="request()->routeIs('admin.crm.contracts.*')" label="Contracts" icon="roles" permission="crm.sales_docs.manage" />
+                <x-admin-link :href="route('admin.crm.projects.index')" :active="request()->routeIs('admin.crm.projects.*')" label="Client Projects" icon="showcase" permission="crm.projects.manage" />
+                <x-admin-link :href="route('admin.crm.tickets.index')" :active="request()->routeIs('admin.crm.tickets.*')" label="Support Tickets" icon="tickets" permission="crm.tickets.manage" />
+                <x-admin-link :href="route('admin.crm.invoices.index')" :active="request()->routeIs('admin.crm.invoices.*')" label="CRM Invoices" icon="invoices" permission="crm.invoices.manage" />
+                <x-admin-link :href="route('admin.crm.documents.index')" :active="request()->routeIs('admin.crm.documents.*')" label="Documents" icon="documents" permission="crm.documents.manage" />
+                <x-admin-link :href="route('admin.crm.campaigns.index')" :active="request()->routeIs('admin.crm.campaigns.*')" label="Campaigns" icon="plans" permission="crm.marketing.manage" />
+                <x-admin-link :href="route('admin.crm.automation.index')" :active="request()->routeIs('admin.crm.automation.*')" label="Automation" icon="automation" permission="crm.marketing.manage" />
+                <x-admin-link :href="route('admin.crm.reports.index')" :active="request()->routeIs('admin.crm.reports.*')" label="CRM Reports" icon="reports" permission="crm.dashboard.view" />
+
                 <p class="admin-sidebar__heading px-4 pt-6 pb-2 font-display text-[11px] tracking-[0.24em] text-muted uppercase">Inbox</p>
                 <x-admin-link :href="route('admin.messages.index')" :active="request()->routeIs('admin.messages.*')" label="Messages" icon="messages" permission="messages.manage" />
                 <x-admin-link :href="route('admin.submissions.index')" :active="request()->routeIs('admin.submissions.*')" label="Submissions" icon="submissions" permission="submissions.manage" />
@@ -113,6 +134,14 @@
                 </div>
 
                 <div class="flex items-center gap-3">
+                    @php
+                        $unreadCrmNotifications = auth()->check()
+                            ? \App\Models\Crm\CrmNotification::query()->where('user_id', auth()->id())->whereNull('read_at')->count()
+                            : 0;
+                    @endphp
+                    <a href="{{ route('admin.crm.notifications.index') }}" class="tag hover:border-accent hover:text-accent" @class(['!border-accent !text-accent' => request()->routeIs('admin.crm.notifications.*')])>
+                        Alerts{{ $unreadCrmNotifications > 0 ? " ({$unreadCrmNotifications})" : '' }}
+                    </a>
                     <a href="{{ route('home') }}" target="_blank" rel="noopener" class="tag hover:border-accent hover:text-accent">
                         View site
                     </a>

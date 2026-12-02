@@ -5,6 +5,26 @@ use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\BusinessSettingsController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\CollectionController as AdminCollectionController;
+use App\Http\Controllers\Admin\Crm\CrmActivityController;
+use App\Http\Controllers\Admin\Crm\CrmAutomationController;
+use App\Http\Controllers\Admin\Crm\CrmCalendarController;
+use App\Http\Controllers\Admin\Crm\CrmCampaignController;
+use App\Http\Controllers\Admin\Crm\CrmCommunicationController;
+use App\Http\Controllers\Admin\Crm\CrmCompanyController;
+use App\Http\Controllers\Admin\Crm\CrmContactController;
+use App\Http\Controllers\Admin\Crm\CrmContractController;
+use App\Http\Controllers\Admin\Crm\CrmDashboardController;
+use App\Http\Controllers\Admin\Crm\CrmDealController;
+use App\Http\Controllers\Admin\Crm\CrmDocumentController;
+use App\Http\Controllers\Admin\Crm\CrmEmailTemplateController;
+use App\Http\Controllers\Admin\Crm\CrmInvoiceController;
+use App\Http\Controllers\Admin\Crm\CrmLeadController;
+use App\Http\Controllers\Admin\Crm\CrmNotificationController;
+use App\Http\Controllers\Admin\Crm\CrmProjectController;
+use App\Http\Controllers\Admin\Crm\CrmProposalController;
+use App\Http\Controllers\Admin\Crm\CrmQuotationController;
+use App\Http\Controllers\Admin\Crm\CrmReportController;
+use App\Http\Controllers\Admin\Crm\CrmTicketController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DesignController as AdminDesignController;
 use App\Http\Controllers\Admin\FeatureFlagController as AdminFeatureFlagController;
@@ -52,6 +72,7 @@ use App\Http\Controllers\Auth\RegisterController as ClientRegisterController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\CollectionController as PublicCollectionController;
 use App\Http\Controllers\ContactController;
+use App\Http\Controllers\Dashboard\CrmPortalController;
 use App\Http\Controllers\Dashboard\DashboardController as ClientDashboardController;
 use App\Http\Controllers\Dashboard\EntitlementController as DashboardEntitlementController;
 use App\Http\Controllers\Dashboard\LicenseController;
@@ -204,6 +225,22 @@ Route::prefix('dashboard')->middleware('auth')->group(function (): void {
     Route::get('/profile', [DashboardProfileController::class, 'edit'])->name('dashboard.profile.edit');
     Route::put('/profile', [DashboardProfileController::class, 'update'])->name('dashboard.profile.update');
     Route::put('/password', [DashboardProfileController::class, 'updatePassword'])->name('dashboard.password.update');
+
+    /*
+    | Client Portal CRM — quotations, invoices, projects & support tickets
+    */
+    Route::prefix('crm')->name('dashboard.crm.')->group(function (): void {
+        Route::get('/quotations', [CrmPortalController::class, 'quotations'])->name('quotations.index');
+        Route::get('/quotations/{quotation}', [CrmPortalController::class, 'showQuotation'])->name('quotations.show');
+        Route::post('/quotations/{quotation}/respond', [CrmPortalController::class, 'respondQuotation'])->name('quotations.respond');
+        Route::get('/invoices', [CrmPortalController::class, 'invoices'])->name('invoices.index');
+        Route::get('/invoices/{invoice}', [CrmPortalController::class, 'showInvoice'])->name('invoices.show');
+        Route::get('/projects', [CrmPortalController::class, 'projects'])->name('projects.index');
+        Route::get('/tickets', [CrmPortalController::class, 'tickets'])->name('tickets.index');
+        Route::post('/tickets', [CrmPortalController::class, 'storeTicket'])->name('tickets.store');
+        Route::get('/tickets/{ticket}', [CrmPortalController::class, 'showTicket'])->name('tickets.show');
+        Route::post('/tickets/{ticket}/reply', [CrmPortalController::class, 'replyTicket'])->name('tickets.reply');
+    });
 });
 
 /*
@@ -442,6 +479,152 @@ Route::prefix('admin')->group(function (): void {
             Route::get('releases/{release}/download', [AdminSoftwareReleaseController::class, 'download'])->name('releases.download');
             Route::post('releases/{release}/verify-integrity', [AdminSoftwareReleaseController::class, 'verifyIntegrity'])->name('releases.verify-integrity');
             Route::get('audit-logs', [AdminLicenseAuditLogController::class, 'index'])->name('audit-logs.index');
+        });
+
+        /*
+        | CRM Suite — leads, contacts, companies, deals, pipeline, quotations, proposals, contracts, projects, support, invoices, documents, campaigns, reports & automation
+        */
+        Route::prefix('crm')->name('admin.crm.')->group(function (): void {
+            Route::get('/', [CrmDashboardController::class, 'index'])
+                ->middleware('can:crm.dashboard.view')
+                ->name('dashboard');
+
+            Route::get('reports', [CrmReportController::class, 'index'])
+                ->middleware('can:crm.dashboard.view')
+                ->name('reports.index');
+            Route::get('reports/export', [CrmReportController::class, 'export'])
+                ->middleware('can:crm.dashboard.view')
+                ->name('reports.export');
+
+            Route::get('leads/export', [CrmLeadController::class, 'export'])
+                ->middleware('can:crm.leads.manage')
+                ->name('leads.export');
+            Route::post('leads/{lead}/convert', [CrmLeadController::class, 'convert'])
+                ->middleware('can:crm.leads.manage')
+                ->name('leads.convert');
+            Route::resource('leads', CrmLeadController::class)
+                ->middleware('can:crm.leads.manage');
+
+            Route::resource('companies', CrmCompanyController::class)
+                ->middleware('can:crm.contacts.manage');
+            Route::resource('contacts', CrmContactController::class)
+                ->middleware('can:crm.contacts.manage');
+
+            Route::get('deals/pipeline', [CrmDealController::class, 'pipeline'])
+                ->middleware('can:crm.deals.manage')
+                ->name('deals.pipeline');
+            Route::patch('deals/{deal}/stage', [CrmDealController::class, 'updateStage'])
+                ->middleware('can:crm.deals.manage')
+                ->name('deals.stage');
+            Route::resource('deals', CrmDealController::class)
+                ->middleware('can:crm.deals.manage');
+
+            Route::get('activities', [CrmActivityController::class, 'index'])
+                ->middleware('can:crm.activities.manage')
+                ->name('activities.index');
+            Route::post('activities', [CrmActivityController::class, 'store'])
+                ->middleware('can:crm.activities.manage')
+                ->name('activities.store');
+            Route::post('activities/{activity}/complete', [CrmActivityController::class, 'complete'])
+                ->middleware('can:crm.activities.manage')
+                ->name('activities.complete');
+            Route::delete('activities/{activity}', [CrmActivityController::class, 'destroy'])
+                ->middleware('can:crm.activities.manage')
+                ->name('activities.destroy');
+
+            Route::get('calendar', [CrmCalendarController::class, 'index'])
+                ->middleware('can:crm.activities.manage')
+                ->name('calendar.index');
+
+            Route::get('communications', [CrmCommunicationController::class, 'index'])
+                ->middleware('can:crm.activities.manage')
+                ->name('communications.index');
+            Route::post('communications', [CrmCommunicationController::class, 'store'])
+                ->middleware('can:crm.activities.manage')
+                ->name('communications.store');
+            Route::get('email-templates', [CrmEmailTemplateController::class, 'index'])
+                ->middleware('can:crm.activities.manage')
+                ->name('email-templates.index');
+            Route::post('email-templates', [CrmEmailTemplateController::class, 'store'])
+                ->middleware('can:crm.activities.manage')
+                ->name('email-templates.store');
+            Route::delete('email-templates/{template}', [CrmEmailTemplateController::class, 'destroy'])
+                ->middleware('can:crm.activities.manage')
+                ->name('email-templates.destroy');
+
+            Route::post('quotations/{quotation}/convert-to-invoice', [CrmQuotationController::class, 'convertToInvoice'])
+                ->middleware('can:crm.sales_docs.manage')
+                ->name('quotations.convert-to-invoice');
+            Route::resource('quotations', CrmQuotationController::class)
+                ->middleware('can:crm.sales_docs.manage');
+
+            Route::post('proposals/{proposal}/convert-to-project', [CrmProposalController::class, 'convertToProject'])
+                ->middleware('can:crm.sales_docs.manage')
+                ->name('proposals.convert-to-project');
+            Route::resource('proposals', CrmProposalController::class)
+                ->middleware('can:crm.sales_docs.manage');
+
+            Route::resource('contracts', CrmContractController::class)
+                ->middleware('can:crm.sales_docs.manage');
+
+            Route::post('projects/{project}/tasks', [CrmProjectController::class, 'storeTask'])
+                ->middleware('can:crm.projects.manage')
+                ->name('projects.tasks.store');
+            Route::patch('projects/{project}/tasks/{task}/status', [CrmProjectController::class, 'updateTaskStatus'])
+                ->middleware('can:crm.projects.manage')
+                ->name('projects.tasks.status');
+            Route::post('projects/{project}/milestones', [CrmProjectController::class, 'storeMilestone'])
+                ->middleware('can:crm.projects.manage')
+                ->name('projects.milestones.store');
+            Route::patch('projects/{project}/milestones/{milestone}/status', [CrmProjectController::class, 'updateMilestoneStatus'])
+                ->middleware('can:crm.projects.manage')
+                ->name('projects.milestones.status');
+            Route::resource('projects', CrmProjectController::class)
+                ->middleware('can:crm.projects.manage');
+
+            Route::post('tickets/{ticket}/reply', [CrmTicketController::class, 'reply'])
+                ->middleware('can:crm.tickets.manage')
+                ->name('tickets.reply');
+            Route::resource('tickets', CrmTicketController::class)
+                ->except(['edit'])
+                ->middleware('can:crm.tickets.manage');
+
+            Route::post('invoices/{invoice}/payments', [CrmInvoiceController::class, 'recordPayment'])
+                ->middleware('can:crm.invoices.manage')
+                ->name('invoices.payments.store');
+            Route::resource('invoices', CrmInvoiceController::class)
+                ->middleware('can:crm.invoices.manage');
+
+            Route::get('documents', [CrmDocumentController::class, 'index'])
+                ->middleware('can:crm.documents.manage')
+                ->name('documents.index');
+            Route::post('documents', [CrmDocumentController::class, 'store'])
+                ->middleware('can:crm.documents.manage')
+                ->name('documents.store');
+            Route::get('documents/{document}/download', [CrmDocumentController::class, 'download'])
+                ->middleware('can:crm.documents.manage')
+                ->name('documents.download');
+            Route::delete('documents/{document}', [CrmDocumentController::class, 'destroy'])
+                ->middleware('can:crm.documents.manage')
+                ->name('documents.destroy');
+
+            Route::resource('campaigns', CrmCampaignController::class)
+                ->except(['show'])
+                ->middleware('can:crm.marketing.manage');
+
+            Route::get('automation', [CrmAutomationController::class, 'index'])
+                ->middleware('can:crm.marketing.manage')
+                ->name('automation.index');
+            Route::post('automation/{rule}/toggle', [CrmAutomationController::class, 'toggle'])
+                ->middleware('can:crm.marketing.manage')
+                ->name('automation.toggle');
+
+            Route::get('notifications', [CrmNotificationController::class, 'index'])
+                ->name('notifications.index');
+            Route::post('notifications/{notification}/read', [CrmNotificationController::class, 'markRead'])
+                ->name('notifications.read');
+            Route::post('notifications/read-all', [CrmNotificationController::class, 'markAllRead'])
+                ->name('notifications.read-all');
         });
     });
 });

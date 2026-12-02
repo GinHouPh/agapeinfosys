@@ -55,6 +55,20 @@ return [
             'licensing.manage' => 'Manage software products, licenses, releases and audit logs',
         ],
 
+        'CRM' => [
+            'crm.dashboard.view' => 'View CRM dashboard and reports',
+            'crm.leads.manage' => 'Manage CRM leads and lead conversion',
+            'crm.contacts.manage' => 'Manage CRM contacts and companies',
+            'crm.deals.manage' => 'Manage CRM deals and sales pipeline',
+            'crm.activities.manage' => 'Manage CRM activities, calendar and communications',
+            'crm.sales_docs.manage' => 'Manage quotations, proposals and contracts',
+            'crm.projects.manage' => 'Manage client projects, tasks and milestones',
+            'crm.tickets.manage' => 'Manage customer support tickets',
+            'crm.invoices.manage' => 'Manage CRM invoices and payments',
+            'crm.documents.manage' => 'Manage CRM documents',
+            'crm.marketing.manage' => 'Manage marketing campaigns and workflow automation',
+        ],
+
         'Clients' => [
             'users.manage' => 'Manage client accounts',
             'roles.manage' => 'Manage roles and permissions',

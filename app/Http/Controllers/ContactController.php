@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\RendersBuilderPages;
 use App\Http\Requests\StoreContactMessageRequest;
 use App\Models\ContactMessage;
+use App\Services\Crm\CrmLeadCaptureService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 
@@ -29,7 +30,8 @@ class ContactController extends Controller
      */
     public function store(StoreContactMessageRequest $request): RedirectResponse
     {
-        ContactMessage::create($request->validated());
+        $message = ContactMessage::create($request->validated());
+        app(CrmLeadCaptureService::class)->captureFromContactMessage($message, $request);
 
         return redirect()
             ->route('contact.create')

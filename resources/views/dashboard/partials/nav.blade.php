@@ -5,6 +5,10 @@
         ['label' => 'Orders', 'route' => 'dashboard.orders.index', 'active' => 'dashboard.orders.*'],
         ['label' => 'Subscriptions', 'route' => 'dashboard.subscriptions.index', 'active' => 'dashboard.subscriptions.*'],
         ['label' => 'Access', 'route' => 'dashboard.access.index', 'active' => 'dashboard.access.*'],
+        ['label' => 'Projects', 'route' => 'dashboard.crm.projects.index', 'active' => 'dashboard.crm.projects.*'],
+        ['label' => 'Quotations', 'route' => 'dashboard.crm.quotations.index', 'active' => 'dashboard.crm.quotations.*'],
+        ['label' => 'Invoices', 'route' => 'dashboard.crm.invoices.index', 'active' => 'dashboard.crm.invoices.*'],
+        ['label' => 'Support', 'route' => 'dashboard.crm.tickets.index', 'active' => 'dashboard.crm.tickets.*'],
         ['label' => 'Profile', 'route' => 'dashboard.profile.edit', 'active' => 'dashboard.profile.*'],
     ];
 @endphp
