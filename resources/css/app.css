@@ -632,11 +632,11 @@ html.light {
         gap: 0;
     }
 
-    .admin-category-btn.is-active {
+    .admin-submenu-btn.is-active {
         @apply border-l-2 border-accent bg-surface text-white;
     }
 
-    .admin-category-btn.is-active .admin-category-btn__chevron {
+    .admin-submenu-btn.is-active .admin-submenu-btn__chevron {
         @apply text-accent;
     }
 
@@ -662,12 +662,20 @@ html.light {
     }
 
     @media (max-width: 1023.98px) {
-        [data-admin-nav-root][data-mobile-submenu='true'] .admin-subsidebar {
+        [data-admin-nav-root][data-mobile-sidebar='true'] .admin-sidebars {
             position: fixed;
             inset: 0 auto 0 0;
             z-index: 50;
             display: flex;
-            width: 16rem;
+            height: 100vh;
+        }
+
+        [data-admin-nav-root][data-mobile-sidebar='true'] .admin-sidebar {
+            display: flex;
+        }
+
+        [data-admin-nav-root][data-mobile-sidebar='true'] .admin-subsidebar[data-open='true'] {
+            display: flex;
         }
     }
 
@@ -905,7 +913,7 @@ html[data-admin-sidebar='collapsed'] .admin-sidebar {
 
 html[data-admin-sidebar='collapsed'] .admin-sidebar .admin-nav-link__label,
 html[data-admin-sidebar='collapsed'] .admin-sidebar .admin-sidebar__text,
-html[data-admin-sidebar='collapsed'] .admin-sidebar .admin-category-btn__chevron {
+html[data-admin-sidebar='collapsed'] .admin-sidebar .admin-submenu-btn__chevron {
     display: none;
 }
 

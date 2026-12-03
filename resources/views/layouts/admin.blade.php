@@ -72,7 +72,18 @@
                     ['route' => 'admin.crm.deals.pipeline', 'active' => 'admin.crm.deals.pipeline', 'label' => 'Sales Pipeline', 'icon' => 'pipeline', 'permission' => 'crm.deals.manage'],
                     ['route' => 'admin.crm.activities.index', 'active' => 'admin.crm.activities.*', 'label' => 'Activities', 'icon' => 'activity', 'permission' => 'crm.activities.manage'],
                     ['route' => 'admin.crm.calendar.index', 'active' => 'admin.crm.calendar.*', 'label' => 'Calendar', 'icon' => 'calendar', 'permission' => 'crm.activities.manage'],
-                    ['route' => 'admin.crm.communications.index', 'active' => ['admin.crm.communications.*', 'admin.crm.email-templates.*'], 'label' => 'Communications', 'icon' => 'messages', 'permission' => 'crm.activities.manage'],
+                    [
+                        'key' => 'crm-communications',
+                        'route' => 'admin.crm.communications.index',
+                        'active' => ['admin.crm.communications.*', 'admin.crm.email-templates.*'],
+                        'label' => 'Communications',
+                        'icon' => 'messages',
+                        'permission' => 'crm.activities.manage',
+                        'children' => [
+                            ['route' => 'admin.crm.communications.index', 'active' => 'admin.crm.communications.*', 'label' => 'Messages & Logs', 'icon' => 'messages', 'permission' => 'crm.activities.manage'],
+                            ['route' => 'admin.crm.email-templates.index', 'active' => 'admin.crm.email-templates.*', 'label' => 'Email Templates', 'icon' => 'articles', 'permission' => 'crm.activities.manage'],
+                        ],
+                    ],
                     ['route' => 'admin.crm.quotations.index', 'active' => 'admin.crm.quotations.*', 'label' => 'Quotations', 'icon' => 'forms', 'permission' => 'crm.sales_docs.manage'],
                     ['route' => 'admin.crm.proposals.index', 'active' => 'admin.crm.proposals.*', 'label' => 'Proposals', 'icon' => 'pages', 'permission' => 'crm.sales_docs.manage'],
                     ['route' => 'admin.crm.contracts.index', 'active' => 'admin.crm.contracts.*', 'label' => 'Contracts', 'icon' => 'roles', 'permission' => 'crm.sales_docs.manage'],
@@ -137,27 +148,59 @@
         ];
 
         $adminCategories = [];
+        $adminSubmenus = [];
         $activeCategory = null;
+        $activeSubmenu = null;
 
         foreach ($rawCategories as $key => $category) {
-            $visibleItems = array_values(array_filter(
-                $category['items'],
-                static fn (array $item): bool => $item['permission'] === null || (bool) $user?->hasPermission($item['permission'])
-            ));
+            $visibleItems = [];
+
+            foreach ($category['items'] as $item) {
+                if ($item['permission'] !== null && ! $user?->hasPermission($item['permission'])) {
+                    continue;
+                }
+
+                $patterns = is_array($item['active']) ? $item['active'] : [$item['active']];
+                $item['is_active'] = request()->routeIs(...$patterns);
+
+                if (isset($item['children'])) {
+                    $visibleChildren = array_values(array_filter(
+                        $item['children'],
+                        static fn (array $child): bool => $child['permission'] === null || (bool) $user?->hasPermission($child['permission'])
+                    ));
+
+                    if ($visibleChildren !== []) {
+                        foreach ($visibleChildren as &$child) {
+                            $childPatterns = is_array($child['active']) ? $child['active'] : [$child['active']];
+                            $child['is_active'] = request()->routeIs(...$childPatterns);
+                            if ($child['is_active']) {
+                                $item['is_active'] = true;
+                            }
+                        }
+                        unset($child);
+
+                        $submenuKey = $item['key'] ?? ($key.'-'.\Illuminate\Support\Str::slug($item['label']));
+                        $item['submenu_key'] = $submenuKey;
+                        $adminSubmenus[$submenuKey] = [
+                            'category' => $key,
+                            'label' => $item['label'],
+                            'items' => $visibleChildren,
+                        ];
+
+                        if ($item['is_active'] && $activeSubmenu === null) {
+                            $activeSubmenu = $submenuKey;
+                        }
+                    }
+                }
+
+                $visibleItems[] = $item;
+            }
 
             if ($visibleItems === []) {
                 continue;
             }
 
-            $isCategoryActive = false;
-            foreach ($visibleItems as &$item) {
-                $patterns = is_array($item['active']) ? $item['active'] : [$item['active']];
-                $item['is_active'] = request()->routeIs(...$patterns);
-                if ($item['is_active']) {
-                    $isCategoryActive = true;
-                }
-            }
-            unset($item);
+            $isCategoryActive = collect($visibleItems)->contains('is_active', true);
 
             if ($isCategoryActive && $activeCategory === null) {
                 $activeCategory = $key;
@@ -176,28 +219,46 @@
         }
     @endphp
 
-    <div class="flex min-h-screen" data-admin-nav-root data-active-category="{{ $activeCategory }}" data-mobile-submenu="false">
+    <div class="flex min-h-screen" data-admin-nav-root data-active-category="{{ $activeCategory }}" data-active-submenu="{{ $activeSubmenu ?? '' }}" data-mobile-sidebar="false">
         <div class="admin-sidebars lg:sticky lg:top-0 lg:z-40 lg:flex lg:h-screen lg:shrink-0">
-            <aside data-admin-sidebar class="admin-sidebar hidden h-screen w-56 shrink-0 flex-col border-r border-line bg-ink lg:flex">
+            <aside data-admin-sidebar class="admin-sidebar hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-ink lg:flex">
                 <a href="{{ route('home') }}" class="admin-sidebar__brand flex h-20 items-center gap-3 border-b border-line px-6" title="AgapeInfosys">
                     <x-brand text-class="admin-sidebar__text font-display text-sm tracking-[0.2em] text-white uppercase" />
                 </a>
 
-                <nav class="admin-sidebar__nav flex-1 space-y-1 overflow-y-auto p-3" aria-label="Admin Categories">
+                <nav class="admin-sidebar__nav flex-1 overflow-y-auto p-3" aria-label="Admin">
+                    <p data-admin-sidebar-category class="admin-sidebar__heading px-4 pt-2 pb-3 font-display text-[11px] tracking-[0.24em] text-muted uppercase">
+                        {{ $activeCategory ? ($adminCategories[$activeCategory]['label'] ?? '') : '' }}
+                    </p>
+
                     @foreach ($adminCategories as $key => $category)
-                        <button
-                            type="button"
-                            data-admin-category-trigger="{{ $key }}"
-                            @class(['admin-nav-link admin-category-btn w-full text-left', 'is-active' => $key === $activeCategory])
-                            aria-expanded="{{ $key === $activeCategory ? 'true' : 'false' }}"
-                            title="{{ $category['label'] }}"
-                        >
-                            <x-admin-icon :name="$category['icon']" />
-                            <span class="admin-nav-link__label flex-1">{{ $category['label'] }}</span>
-                            <svg class="admin-category-btn__chevron h-3.5 w-3.5 shrink-0 text-muted" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                                <path d="m6 3.5 4.5 4.5L6 12.5" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
-                        </button>
+                        <div data-admin-category-panel="{{ $key }}" @if ($key !== $activeCategory) hidden @endif class="space-y-1">
+                            @foreach ($category['items'] as $item)
+                                @if (! empty($item['submenu_key']))
+                                    <button
+                                        type="button"
+                                        data-admin-submenu-trigger="{{ $item['submenu_key'] }}"
+                                        @class(['admin-nav-link admin-submenu-btn w-full text-left', 'is-active' => $item['is_active']])
+                                        aria-expanded="{{ $item['submenu_key'] === $activeSubmenu ? 'true' : 'false' }}"
+                                        title="{{ $item['label'] }}"
+                                    >
+                                        <x-admin-icon :name="$item['icon']" />
+                                        <span class="admin-nav-link__label flex-1">{{ $item['label'] }}</span>
+                                        <svg class="admin-submenu-btn__chevron h-3.5 w-3.5 shrink-0 text-muted" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                                            <path d="m6 3.5 4.5 4.5L6 12.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                        </svg>
+                                    </button>
+                                @else
+                                    <x-admin-link
+                                        :href="route($item['route'])"
+                                        :active="$item['is_active']"
+                                        :label="$item['label']"
+                                        :icon="$item['icon']"
+                                        :permission="$item['permission']"
+                                    />
+                                @endif
+                            @endforeach
+                        </div>
                     @endforeach
                 </nav>
 
@@ -219,15 +280,15 @@
 
             <aside
                 data-admin-subsidebar
-                data-open="{{ $activeCategory ? 'true' : 'false' }}"
-                class="admin-subsidebar flex h-screen w-64 shrink-0 flex-col border-r border-line bg-surface"
-                aria-label="Category Submenu"
+                data-open="{{ $activeSubmenu ? 'true' : 'false' }}"
+                class="admin-subsidebar flex h-screen w-60 shrink-0 flex-col border-r border-line bg-surface"
+                aria-label="Submenu"
             >
                 <div class="flex h-20 items-center justify-between border-b border-line px-5">
                     <div class="min-w-0">
-                        <p class="font-display text-[10px] tracking-[0.24em] text-muted uppercase">Category</p>
+                        <p class="font-display text-[10px] tracking-[0.24em] text-muted uppercase">Submenu</p>
                         <p data-admin-subsidebar-title class="truncate font-display text-sm tracking-[0.16em] text-white uppercase">
-                            {{ $activeCategory ? ($adminCategories[$activeCategory]['label'] ?? '') : '' }}
+                            {{ $activeSubmenu ? ($adminSubmenus[$activeSubmenu]['label'] ?? '') : '' }}
                         </p>
                     </div>
                     <button
@@ -244,15 +305,15 @@
                 </div>
 
                 <nav class="flex-1 overflow-y-auto p-3" aria-label="Submenu Links">
-                    @foreach ($adminCategories as $key => $category)
-                        <div data-admin-category-panel="{{ $key }}" @if ($key !== $activeCategory) hidden @endif class="space-y-1">
-                            @foreach ($category['items'] as $item)
+                    @foreach ($adminSubmenus as $submenuKey => $submenu)
+                        <div data-admin-submenu-panel="{{ $submenuKey }}" @if ($submenuKey !== $activeSubmenu) hidden @endif class="space-y-1">
+                            @foreach ($submenu['items'] as $subItem)
                                 <x-admin-link
-                                    :href="route($item['route'])"
-                                    :active="$item['is_active']"
-                                    :label="$item['label']"
-                                    :icon="$item['icon']"
-                                    :permission="$item['permission']"
+                                    :href="route($subItem['route'])"
+                                    :active="$subItem['is_active']"
+                                    :label="$subItem['label']"
+                                    :icon="$subItem['icon']"
+                                    :permission="$subItem['permission']"
                                 />
                             @endforeach
                         </div>
@@ -261,7 +322,7 @@
             </aside>
         </div>
 
-        <div data-admin-subsidebar-backdrop class="admin-subsidebar-backdrop lg:hidden" hidden></div>
+        <div data-admin-sidebar-backdrop class="admin-subsidebar-backdrop lg:hidden" hidden></div>
 
         <div class="flex min-w-0 flex-1 flex-col">
             <header class="sticky top-0 z-40 flex h-20 items-center justify-between gap-4 border-b border-line bg-surface/95 px-5 backdrop-blur sm:px-8">

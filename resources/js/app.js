@@ -241,18 +241,20 @@ const initAdminNavigation = () => {
         return;
     }
 
+    const sidebarCategoryTitle = root.querySelector('[data-admin-sidebar-category]');
+    const categoryPanels = Array.from(root.querySelectorAll('[data-admin-category-panel]'));
     const subsidebar = root.querySelector('[data-admin-subsidebar]');
     const subsidebarTitle = root.querySelector('[data-admin-subsidebar-title]');
     const subsidebarClose = root.querySelector('[data-admin-subsidebar-close]');
-    const backdrop = root.querySelector('[data-admin-subsidebar-backdrop]');
-    const triggers = Array.from(root.querySelectorAll('[data-admin-category-trigger]'));
-    const panels = Array.from(root.querySelectorAll('[data-admin-category-panel]'));
+    const backdrop = root.querySelector('[data-admin-sidebar-backdrop]');
+    const submenuTriggers = Array.from(root.querySelectorAll('[data-admin-submenu-trigger]'));
+    const submenuPanels = Array.from(root.querySelectorAll('[data-admin-submenu-panel]'));
 
     const bottomNav = document.querySelector('[data-admin-bottom-nav]');
     const bottomTrigger = bottomNav?.querySelector('[data-admin-bottom-trigger]');
     const bottomItems = bottomNav ? Array.from(bottomNav.querySelectorAll('[data-admin-bottom-item]')) : [];
 
-    let activeCategory = root.dataset.activeCategory || triggers[0]?.dataset.adminCategoryTrigger || '';
+    let activeSubmenu = root.dataset.activeSubmenu || '';
 
     const setBottomExpanded = (expanded) => {
         if (!bottomNav || !bottomTrigger) {
@@ -263,33 +265,81 @@ const initAdminNavigation = () => {
         bottomTrigger.setAttribute('aria-expanded', String(expanded));
     };
 
-    const setSubsidebarOpen = (open) => {
-        if (subsidebar) {
-            subsidebar.setAttribute('data-open', open ? 'true' : 'false');
-        }
-
-        const isMobile = window.innerWidth < 1024;
-        const mobileOpen = open && isMobile;
-
-        root.setAttribute('data-mobile-submenu', mobileOpen ? 'true' : 'false');
+    const setMobileSidebarOpen = (open) => {
+        const mobileOpen = open && window.innerWidth < 1024;
+        root.setAttribute('data-mobile-sidebar', mobileOpen ? 'true' : 'false');
 
         if (backdrop) {
             backdrop.hidden = !mobileOpen;
         }
     };
 
-    const selectCategory = (key, { openSubmenu = true } = {}) => {
+    const setSubsidebarOpen = (open) => {
+        if (subsidebar) {
+            subsidebar.setAttribute('data-open', open ? 'true' : 'false');
+        }
+    };
+
+    const selectCategory = (key, { openMobileDrawer = false } = {}) => {
         if (!key) {
             return;
         }
 
-        activeCategory = key;
         root.dataset.activeCategory = key;
 
-        triggers.forEach((trigger) => {
-            const isMatch = trigger.dataset.adminCategoryTrigger === key;
+        categoryPanels.forEach((panel) => {
+            panel.hidden = panel.dataset.adminCategoryPanel !== key;
+        });
+
+        bottomItems.forEach((item) => {
+            const isMatch = item.dataset.adminBottomItem === key;
+            item.classList.toggle('is-active', isMatch);
+
+            if (isMatch && sidebarCategoryTitle) {
+                const label = item.querySelector('.admin-bottom-nav__label')?.textContent?.trim();
+                if (label) {
+                    sidebarCategoryTitle.textContent = label;
+                }
+            }
+        });
+
+        // Close any open submenu from a different category.
+        if (activeSubmenu) {
+            const activePanel = root.querySelector(`[data-admin-category-panel="${key}"]`);
+            const belongsToCategory = activePanel?.querySelector(`[data-admin-submenu-trigger="${activeSubmenu}"]`);
+            if (!belongsToCategory) {
+                setSubsidebarOpen(false);
+                submenuTriggers.forEach((trigger) => trigger.setAttribute('aria-expanded', 'false'));
+                activeSubmenu = '';
+                root.dataset.activeSubmenu = '';
+            }
+        }
+
+        if (openMobileDrawer) {
+            setMobileSidebarOpen(true);
+        }
+    };
+
+    const selectSubmenu = (key) => {
+        if (!key) {
+            return;
+        }
+
+        const isOpen = subsidebar?.getAttribute('data-open') === 'true';
+
+        if (key === activeSubmenu && isOpen) {
+            setSubsidebarOpen(false);
+            submenuTriggers.forEach((trigger) => trigger.setAttribute('aria-expanded', 'false'));
+            return;
+        }
+
+        activeSubmenu = key;
+        root.dataset.activeSubmenu = key;
+
+        submenuTriggers.forEach((trigger) => {
+            const isMatch = trigger.dataset.adminSubmenuTrigger === key;
             trigger.classList.toggle('is-active', isMatch);
-            trigger.setAttribute('aria-expanded', String(isMatch && openSubmenu));
+            trigger.setAttribute('aria-expanded', String(isMatch));
 
             if (isMatch && subsidebarTitle) {
                 const label = trigger.querySelector('.admin-nav-link__label')?.textContent?.trim();
@@ -299,39 +349,26 @@ const initAdminNavigation = () => {
             }
         });
 
-        bottomItems.forEach((item) => {
-            item.classList.toggle('is-active', item.dataset.adminBottomItem === key);
+        submenuPanels.forEach((panel) => {
+            panel.hidden = panel.dataset.adminSubmenuPanel !== key;
         });
 
-        panels.forEach((panel) => {
-            panel.hidden = panel.dataset.adminCategoryPanel !== key;
-        });
-
-        setSubsidebarOpen(openSubmenu);
+        setSubsidebarOpen(true);
     };
 
-    triggers.forEach((trigger) => {
+    submenuTriggers.forEach((trigger) => {
         trigger.addEventListener('click', () => {
-            const key = trigger.dataset.adminCategoryTrigger;
-            const isOpen = subsidebar?.getAttribute('data-open') === 'true';
-
-            if (key === activeCategory && isOpen) {
-                setSubsidebarOpen(false);
-                trigger.setAttribute('aria-expanded', 'false');
-                return;
-            }
-
-            selectCategory(key, { openSubmenu: true });
+            selectSubmenu(trigger.dataset.adminSubmenuTrigger);
         });
     });
 
     subsidebarClose?.addEventListener('click', () => {
         setSubsidebarOpen(false);
-        triggers.forEach((trigger) => trigger.setAttribute('aria-expanded', 'false'));
+        submenuTriggers.forEach((trigger) => trigger.setAttribute('aria-expanded', 'false'));
     });
 
     backdrop?.addEventListener('click', () => {
-        setSubsidebarOpen(false);
+        setMobileSidebarOpen(false);
     });
 
     if (bottomNav && bottomTrigger) {
@@ -344,7 +381,7 @@ const initAdminNavigation = () => {
         bottomItems.forEach((item) => {
             item.addEventListener('click', () => {
                 const key = item.dataset.adminBottomItem;
-                selectCategory(key, { openSubmenu: true });
+                selectCategory(key, { openMobileDrawer: window.innerWidth < 1024 });
                 setBottomExpanded(false);
             });
         });
@@ -359,18 +396,13 @@ const initAdminNavigation = () => {
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
             setBottomExpanded(false);
-            if (window.innerWidth < 1024) {
-                setSubsidebarOpen(false);
-            }
+            setMobileSidebarOpen(false);
         }
     });
 
     window.addEventListener('resize', () => {
         if (window.innerWidth >= 1024) {
-            root.setAttribute('data-mobile-submenu', 'false');
-            if (backdrop) {
-                backdrop.hidden = true;
-            }
+            setMobileSidebarOpen(false);
         }
     });
 };

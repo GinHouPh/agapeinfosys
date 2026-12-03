@@ -132,7 +132,7 @@
     "src": "_roboto-700-normal-YuyVweIx.woff"
   },
   "resources/css/app.css": {
-    "file": "assets/app-pt_khHCr.css",
+    "file": "assets/app-JbfWSTxA.css",
     "name": "app",
     "names": [
       "app.css"
@@ -141,7 +141,7 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-DUYFfnlh.js",
+    "file": "assets/app-CnCUNbGM.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true
