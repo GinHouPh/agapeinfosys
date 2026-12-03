@@ -642,6 +642,7 @@ html.light {
 
     .admin-subsidebar {
         display: none;
+        width: 15rem;
         transition:
             width 220ms ease,
             opacity 180ms ease;
@@ -650,6 +651,7 @@ html.light {
     @media (min-width: 1024px) {
         .admin-subsidebar {
             display: flex;
+            width: 15rem;
         }
 
         .admin-subsidebar[data-open='false'] {

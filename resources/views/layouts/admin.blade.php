@@ -281,7 +281,7 @@
             <aside
                 data-admin-subsidebar
                 data-open="{{ $activeSubmenu ? 'true' : 'false' }}"
-                class="admin-subsidebar flex h-screen w-60 shrink-0 flex-col border-r border-line bg-surface"
+                class="admin-subsidebar h-screen shrink-0 flex-col border-r border-line bg-surface"
                 aria-label="Submenu"
             >
                 <div class="flex h-20 items-center justify-between border-b border-line px-5">

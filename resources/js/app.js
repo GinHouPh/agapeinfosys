@@ -263,6 +263,7 @@ const initAdminNavigation = () => {
 
         bottomNav.setAttribute('data-expanded', expanded ? 'true' : 'false');
         bottomTrigger.setAttribute('aria-expanded', String(expanded));
+        bottomTrigger.setAttribute('aria-label', expanded ? 'Close category navigation' : 'Open category navigation');
     };
 
     const setMobileSidebarOpen = (open) => {
@@ -382,20 +383,12 @@ const initAdminNavigation = () => {
             item.addEventListener('click', () => {
                 const key = item.dataset.adminBottomItem;
                 selectCategory(key, { openMobileDrawer: window.innerWidth < 1024 });
-                setBottomExpanded(false);
             });
-        });
-
-        document.addEventListener('click', (event) => {
-            if (!bottomNav.contains(event.target)) {
-                setBottomExpanded(false);
-            }
         });
     }
 
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
-            setBottomExpanded(false);
             setMobileSidebarOpen(false);
         }
     });
