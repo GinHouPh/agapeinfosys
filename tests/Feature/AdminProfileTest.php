@@ -200,4 +200,22 @@ class AdminProfileTest extends TestCase
             ->assertSee('data-admin-sidebar-toggle', false)
             ->assertSee('data-admin-sidebar', false);
     }
+
+    public function test_the_admin_navigation_renders_categories_sidebar_submenu_sidebar_and_bottom_nav(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('data-admin-nav-root', false)
+            ->assertSee('data-admin-category-trigger="overview"', false)
+            ->assertSee('data-admin-category-trigger="crm"', false)
+            ->assertSee('data-admin-subsidebar', false)
+            ->assertSee('data-admin-category-panel="overview"', false)
+            ->assertSee('data-admin-category-panel="crm"', false)
+            ->assertSee('data-admin-bottom-nav', false)
+            ->assertSee('data-admin-bottom-trigger', false)
+            ->assertSee('data-admin-bottom-item="overview"', false);
+    }
 }

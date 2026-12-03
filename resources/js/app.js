@@ -234,6 +234,147 @@ const initAdminSidebar = () => {
     toggle.addEventListener('click', () => apply(!isCollapsed()));
 };
 
+const initAdminNavigation = () => {
+    const root = document.querySelector('[data-admin-nav-root]');
+
+    if (!root) {
+        return;
+    }
+
+    const subsidebar = root.querySelector('[data-admin-subsidebar]');
+    const subsidebarTitle = root.querySelector('[data-admin-subsidebar-title]');
+    const subsidebarClose = root.querySelector('[data-admin-subsidebar-close]');
+    const backdrop = root.querySelector('[data-admin-subsidebar-backdrop]');
+    const triggers = Array.from(root.querySelectorAll('[data-admin-category-trigger]'));
+    const panels = Array.from(root.querySelectorAll('[data-admin-category-panel]'));
+
+    const bottomNav = document.querySelector('[data-admin-bottom-nav]');
+    const bottomTrigger = bottomNav?.querySelector('[data-admin-bottom-trigger]');
+    const bottomItems = bottomNav ? Array.from(bottomNav.querySelectorAll('[data-admin-bottom-item]')) : [];
+
+    let activeCategory = root.dataset.activeCategory || triggers[0]?.dataset.adminCategoryTrigger || '';
+
+    const setBottomExpanded = (expanded) => {
+        if (!bottomNav || !bottomTrigger) {
+            return;
+        }
+
+        bottomNav.setAttribute('data-expanded', expanded ? 'true' : 'false');
+        bottomTrigger.setAttribute('aria-expanded', String(expanded));
+    };
+
+    const setSubsidebarOpen = (open) => {
+        if (subsidebar) {
+            subsidebar.setAttribute('data-open', open ? 'true' : 'false');
+        }
+
+        const isMobile = window.innerWidth < 1024;
+        const mobileOpen = open && isMobile;
+
+        root.setAttribute('data-mobile-submenu', mobileOpen ? 'true' : 'false');
+
+        if (backdrop) {
+            backdrop.hidden = !mobileOpen;
+        }
+    };
+
+    const selectCategory = (key, { openSubmenu = true } = {}) => {
+        if (!key) {
+            return;
+        }
+
+        activeCategory = key;
+        root.dataset.activeCategory = key;
+
+        triggers.forEach((trigger) => {
+            const isMatch = trigger.dataset.adminCategoryTrigger === key;
+            trigger.classList.toggle('is-active', isMatch);
+            trigger.setAttribute('aria-expanded', String(isMatch && openSubmenu));
+
+            if (isMatch && subsidebarTitle) {
+                const label = trigger.querySelector('.admin-nav-link__label')?.textContent?.trim();
+                if (label) {
+                    subsidebarTitle.textContent = label;
+                }
+            }
+        });
+
+        bottomItems.forEach((item) => {
+            item.classList.toggle('is-active', item.dataset.adminBottomItem === key);
+        });
+
+        panels.forEach((panel) => {
+            panel.hidden = panel.dataset.adminCategoryPanel !== key;
+        });
+
+        setSubsidebarOpen(openSubmenu);
+    };
+
+    triggers.forEach((trigger) => {
+        trigger.addEventListener('click', () => {
+            const key = trigger.dataset.adminCategoryTrigger;
+            const isOpen = subsidebar?.getAttribute('data-open') === 'true';
+
+            if (key === activeCategory && isOpen) {
+                setSubsidebarOpen(false);
+                trigger.setAttribute('aria-expanded', 'false');
+                return;
+            }
+
+            selectCategory(key, { openSubmenu: true });
+        });
+    });
+
+    subsidebarClose?.addEventListener('click', () => {
+        setSubsidebarOpen(false);
+        triggers.forEach((trigger) => trigger.setAttribute('aria-expanded', 'false'));
+    });
+
+    backdrop?.addEventListener('click', () => {
+        setSubsidebarOpen(false);
+    });
+
+    if (bottomNav && bottomTrigger) {
+        bottomTrigger.addEventListener('click', (event) => {
+            event.stopPropagation();
+            const isExpanded = bottomNav.getAttribute('data-expanded') === 'true';
+            setBottomExpanded(!isExpanded);
+        });
+
+        bottomItems.forEach((item) => {
+            item.addEventListener('click', () => {
+                const key = item.dataset.adminBottomItem;
+                selectCategory(key, { openSubmenu: true });
+                setBottomExpanded(false);
+            });
+        });
+
+        document.addEventListener('click', (event) => {
+            if (!bottomNav.contains(event.target)) {
+                setBottomExpanded(false);
+            }
+        });
+    }
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            setBottomExpanded(false);
+            if (window.innerWidth < 1024) {
+                setSubsidebarOpen(false);
+            }
+        }
+    });
+
+    window.addEventListener('resize', () => {
+        if (window.innerWidth >= 1024) {
+            root.setAttribute('data-mobile-submenu', 'false');
+            if (backdrop) {
+                backdrop.hidden = true;
+            }
+        }
+    });
+};
+
 const initMarketNav = () => {
     const nav = document.querySelector('[data-market-nav]');
 
@@ -334,6 +475,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initCounters();
     initYear();
     initAdminSidebar();
+    initAdminNavigation();
     initMarketNav();
     initBrandLogoFields();
     initFormWizards();
