@@ -27,8 +27,9 @@ class FormSubmissionController extends Controller
 
         $submissions = FormSubmission::query()
             ->with('form')
-            ->when($search !== '', fn ($query) => $query->where('reference', 'like', "%{$search}%")
-                ->orWhere('answers', 'like', "%{$search}%"))
+            ->when($search !== '', fn ($query) => $query->where(fn ($q) => $q
+                ->where('reference', 'like', "%{$search}%")
+                ->orWhere('answers', 'like', "%{$search}%")))
             ->when($status !== null, fn ($query) => $query->where('status', $status->value))
             ->when($formId > 0, fn ($query) => $query->where('form_id', $formId))
             ->latest('id')

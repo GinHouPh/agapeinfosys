@@ -59,11 +59,9 @@ class AgapeLicenseService
         $patterns = [
             '/\.test$/',
             '/\.local$/',
+            '/\.localhost$/',
             '/\.invalid$/',
             '/\.example$/',
-            '/^dev\./',
-            '/^staging\./',
-            '/^test\./',
         ];
 
         foreach ($patterns as $pattern) {
@@ -99,15 +97,24 @@ class AgapeLicenseService
             return false;
         }
 
-        $recentLogs = LicenseAuditLog::query()
+        $distinctIps = LicenseAuditLog::query()
             ->where('license_id', $license->id)
             ->where('created_at', '>=', now()->subHours(24))
-            ->get();
-
-        $distinctIps = $recentLogs->pluck('ip_address')->filter()->unique()->count();
+            ->whereNotNull('ip_address')
+            ->distinct('ip_address')
+            ->count('ip_address');
 
         if ($distinctIps > 10 && $license->tier === 'regular') {
             $license->update(['status' => 'suspended']);
+            $license->domainBindings()->update(['status' => 'deactivated']);
+            LicenseAuditLog::create([
+                'license_id' => $license->id,
+                'event' => 'auto_suspended_abuse',
+                'domain' => 'system',
+                'ip_address' => '127.0.0.1',
+                'payload' => ['distinct_ips_24h' => $distinctIps],
+                'response_code' => 403,
+            ]);
             Log::warning("License [{$license->license_key}] suspended due to excessive IP velocity ({$distinctIps} IPs in 24h).");
 
             return true;

@@ -89,12 +89,26 @@
             'use strict';
 
             function readValue(name) {
+                var multiChecked = document.querySelectorAll('[name="answers[' + name + '][]"]:checked');
+                if (multiChecked.length > 0) {
+                    return Array.prototype.map.call(multiChecked, function (el) { return el.value; }).join(', ');
+                }
+
+                if (document.querySelector('[name="answers[' + name + '][]"]')) {
+                    return '';
+                }
+
+                var radioChecked = document.querySelector('[name="answers[' + name + ']"]:checked');
+                var firstRadio = document.querySelector('[name="answers[' + name + ']"][type="radio"]');
+                if (firstRadio) {
+                    return radioChecked ? radioChecked.value : '';
+                }
+
                 var field = document.querySelector('[name="answers[' + name + ']"]');
                 if (!field) return '';
 
                 if (field.type === 'checkbox') {
-                    var checked = document.querySelectorAll('[name="answers[' + name + '][]"]:checked');
-                    return Array.prototype.map.call(checked, function (el) { return el.value; }).join(', ');
+                    return field.checked ? (field.value || '1') : '';
                 }
 
                 return field.value || '';

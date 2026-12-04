@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Services\Payments\CheckoutService;
 use App\Services\Payments\Exceptions\GatewayException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -65,10 +66,12 @@ class CheckoutSessionController extends Controller
                 ],
                 $validated['gateway'] ?? 'cashfree',
             );
-        } catch (GatewayException $exception) {
+        } catch (GatewayException|ModelNotFoundException $exception) {
             return response()->json([
                 'success' => false,
-                'message' => $exception->getMessage(),
+                'message' => $exception instanceof ModelNotFoundException
+                    ? 'The selected product or plan is not available.'
+                    : $exception->getMessage(),
             ], 422);
         }
 

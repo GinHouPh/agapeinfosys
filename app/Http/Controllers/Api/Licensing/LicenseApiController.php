@@ -12,8 +12,10 @@ use App\Services\Licensing\AgapeLicenseService;
 use App\Services\Licensing\EnvatoVerificationService;
 use App\Services\Licensing\ReleaseManagerService;
 use Carbon\Carbon;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -72,18 +74,22 @@ class LicenseApiController extends Controller
 
             $isExtended = str_contains((string) ($saleData['license'] ?? ''), 'Extended');
 
-            $license = License::create([
-                'product_id' => $product->id,
-                'license_key' => $licenseKey,
-                'channel' => 'envato',
-                'buyer_email' => ($saleData['buyer'] ?? 'envato_user').'@envato.user',
-                'buyer_username' => $saleData['buyer'] ?? 'Envato Buyer',
-                'tier' => $isExtended ? 'extended' : 'regular',
-                'max_domains' => $isExtended ? 3 : 1,
-                'support_until' => isset($saleData['supported_until']) ? Carbon::parse($saleData['supported_until']) : null,
-                'status' => 'active',
-                'client_secret_salt' => Str::random(32),
-            ]);
+            try {
+                $license = License::create([
+                    'product_id' => $product->id,
+                    'license_key' => $licenseKey,
+                    'channel' => 'envato',
+                    'buyer_email' => ($saleData['buyer'] ?? 'envato_user').'@envato.user',
+                    'buyer_username' => $saleData['buyer'] ?? 'Envato Buyer',
+                    'tier' => $isExtended ? 'extended' : 'regular',
+                    'max_domains' => $isExtended ? 3 : 1,
+                    'support_until' => isset($saleData['supported_until']) ? Carbon::parse($saleData['supported_until']) : null,
+                    'status' => 'active',
+                    'client_secret_salt' => Str::random(32),
+                ]);
+            } catch (UniqueConstraintViolationException) {
+                $license = License::where('license_key', $licenseKey)->first();
+            }
         }
 
         if ($license === null || ! $license->isValid()) {
@@ -95,39 +101,59 @@ class LicenseApiController extends Controller
             ], 403);
         }
 
+        if ($license->product_id !== $product->id) {
+            $this->logAudit($license, 'product_mismatch', $domain, $request, 403);
+
+            return response()->json([
+                'valid' => false,
+                'message' => 'License key is not valid for this product.',
+            ], 403);
+        }
+
         // 2. Domain Binding Enforcement (Bypassed for local / staging environments)
         if (! $isLocal) {
-            $binding = DomainBinding::where('license_id', $license->id)
-                ->where('domain', $domain)
-                ->first();
+            $limitReached = DB::transaction(function () use ($license, $domain, $request, $validated): bool {
+                $lockedLicense = License::whereKey($license->id)->lockForUpdate()->first();
+                $binding = DomainBinding::where('license_id', $lockedLicense->id)
+                    ->where('domain', $domain)
+                    ->first();
 
-            if ($binding === null) {
-                $activeCount = $license->activeBindings()->count();
-                if ($activeCount >= $license->max_domains) {
-                    $this->logAudit($license, 'domain_limit_exceeded', $domain, $request, 403);
-
-                    return response()->json([
-                        'valid' => false,
-                        'message' => "License domain limit reached ({$license->max_domains}). Deactivate an existing domain first.",
-                    ], 403);
+                if ($binding === null || $binding->status !== 'active') {
+                    $activeCount = $lockedLicense->activeBindings()->count();
+                    if ($activeCount >= $lockedLicense->max_domains) {
+                        return true;
+                    }
                 }
 
-                DomainBinding::create([
-                    'license_id' => $license->id,
-                    'domain' => $domain,
-                    'ip_address' => $request->ip(),
-                    'installed_version' => $validated['installed_version'] ?? '1.0.0',
-                    'status' => 'active',
-                    'activated_at' => now(),
-                    'last_heartbeat_at' => now(),
-                ]);
-            } else {
-                $binding->update([
-                    'status' => 'active',
-                    'ip_address' => $request->ip(),
-                    'installed_version' => $validated['installed_version'] ?? $binding->installed_version,
-                    'last_heartbeat_at' => now(),
-                ]);
+                if ($binding === null) {
+                    DomainBinding::create([
+                        'license_id' => $lockedLicense->id,
+                        'domain' => $domain,
+                        'ip_address' => $request->ip(),
+                        'installed_version' => $validated['installed_version'] ?? '1.0.0',
+                        'status' => 'active',
+                        'activated_at' => now(),
+                        'last_heartbeat_at' => now(),
+                    ]);
+                } else {
+                    $binding->update([
+                        'status' => 'active',
+                        'ip_address' => $request->ip(),
+                        'installed_version' => $validated['installed_version'] ?? $binding->installed_version,
+                        'last_heartbeat_at' => now(),
+                    ]);
+                }
+
+                return false;
+            });
+
+            if ($limitReached) {
+                $this->logAudit($license, 'domain_limit_exceeded', $domain, $request, 403);
+
+                return response()->json([
+                    'valid' => false,
+                    'message' => "License domain limit reached ({$license->max_domains}). Deactivate an existing domain first.",
+                ], 403);
             }
         }
 
@@ -142,7 +168,6 @@ class LicenseApiController extends Controller
             'tier' => $license->tier,
             'channel' => $license->channel,
             'activation_hash' => $activationHash,
-            'client_salt' => $license->client_secret_salt,
             'support_until' => $license->support_until?->toIso8601String(),
             'features' => [
                 'mcp_gateway' => true,
@@ -160,11 +185,12 @@ class LicenseApiController extends Controller
         $validated = $request->validate([
             'license_key' => ['required', 'string'],
             'domain' => ['required', 'string'],
+            'product_slug' => ['nullable', 'string'],
             'version' => ['nullable', 'string'],
         ]);
 
         $domain = $this->licenseService->normalizeDomain($validated['domain']);
-        $license = License::where('license_key', $validated['license_key'])->first();
+        $license = License::with('product')->where('license_key', $validated['license_key'])->first();
 
         if ($license === null || ! $license->isValid()) {
             return response()->json([
@@ -173,13 +199,37 @@ class LicenseApiController extends Controller
             ], 403);
         }
 
-        DomainBinding::where('license_id', $license->id)
-            ->where('domain', $domain)
-            ->update([
+        if (! empty($validated['product_slug']) && $license->product?->slug !== $validated['product_slug']) {
+            return response()->json([
+                'valid' => false,
+                'message' => 'License key is not valid for this product.',
+            ], 403);
+        }
+
+        if (! $this->licenseService->isLocalOrStaging($domain)) {
+            $binding = DomainBinding::where('license_id', $license->id)
+                ->where('domain', $domain)
+                ->where('status', 'active')
+                ->first();
+
+            if ($binding === null) {
+                return response()->json([
+                    'valid' => false,
+                    'message' => 'Domain is not activated for this license.',
+                ], 403);
+            }
+
+            $updateData = [
                 'last_heartbeat_at' => now(),
-                'installed_version' => $validated['version'] ?? null,
                 'ip_address' => $request->ip(),
-            ]);
+            ];
+
+            if (! empty($validated['version'])) {
+                $updateData['installed_version'] = $validated['version'];
+            }
+
+            $binding->update($updateData);
+        }
 
         $this->licenseService->detectAbuse($license);
         $this->logAudit($license, 'heartbeat', $domain, $request, 200);
@@ -198,16 +248,35 @@ class LicenseApiController extends Controller
         $validated = $request->validate([
             'license_key' => ['required', 'string'],
             'domain' => ['required', 'string'],
+            'product_slug' => ['nullable', 'string'],
+            'activation_hash' => ['required', 'string'],
         ]);
 
         $domain = $this->licenseService->normalizeDomain($validated['domain']);
-        $license = License::where('license_key', $validated['license_key'])->first();
+        $license = License::with('product')->where('license_key', $validated['license_key'])->first();
 
         if ($license === null) {
             return response()->json([
                 'success' => false,
                 'message' => 'License not found.',
             ], 404);
+        }
+
+        if (! empty($validated['product_slug']) && $license->product?->slug !== $validated['product_slug']) {
+            return response()->json([
+                'success' => false,
+                'message' => 'License key is not valid for this product.',
+            ], 403);
+        }
+
+        $expectedHash = $this->licenseService->generateActivationHash($license, $domain);
+        if (! hash_equals($expectedHash, $validated['activation_hash'])) {
+            $this->logAudit($license, 'deactivation_rejected', $domain, $request, 403);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid activation proof.',
+            ], 403);
         }
 
         DomainBinding::where('license_id', $license->id)
@@ -236,7 +305,7 @@ class LicenseApiController extends Controller
             return response()->json(['update_available' => false]);
         }
 
-        $latestRelease = $product->latestRelease;
+        $latestRelease = $product->latestStableRelease();
         if ($latestRelease === null) {
             return response()->json(['update_available' => false]);
         }
@@ -245,7 +314,9 @@ class LicenseApiController extends Controller
 
         $downloadUrl = null;
         if ($hasUpdate) {
-            $license = License::where('license_key', $licenseKey)->first();
+            $license = License::where('license_key', $licenseKey)
+                ->where('product_id', $product->id)
+                ->first();
             if ($license !== null && $license->isValid()) {
                 $downloadUrl = $this->releaseManager->generateSignedDownloadUrl($latestRelease, $license, 60);
             }
@@ -270,7 +341,7 @@ class LicenseApiController extends Controller
         $releaseId = $request->query('release_id');
         $licenseKey = (string) $request->query('license_key');
 
-        if (! $request->hasValidSignature() && empty($licenseKey)) {
+        if (! $request->hasValidSignature() || empty($licenseKey)) {
             return response()->json(['error' => 'Invalid or expired download link.'], 403);
         }
 
@@ -280,6 +351,7 @@ class LicenseApiController extends Controller
         }
 
         $release = SoftwareRelease::where('id', $releaseId)
+            ->where('product_id', $license->product_id)
             ->where('is_active', true)
             ->first();
 

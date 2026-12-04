@@ -42,6 +42,7 @@ class CrmReportController extends Controller
             ->sum('total');
 
         $collectedTotal = (float) CrmInvoice::query()
+            ->whereNot('status', CrmInvoiceStatus::Cancelled->value)
             ->whereBetween('invoice_date', [$from, $to])
             ->sum('paid_amount');
 
@@ -79,7 +80,8 @@ class CrmReportController extends Controller
 
     public function export(Request $request): StreamedResponse
     {
-        $type = (string) $request->query('type', 'deals');
+        $rawType = (string) $request->query('type', 'deals');
+        $type = in_array($rawType, ['deals', 'invoices'], true) ? $rawType : 'deals';
 
         return response()->streamDownload(function () use ($type): void {
             $handle = fopen('php://output', 'w');

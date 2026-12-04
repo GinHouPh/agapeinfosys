@@ -74,10 +74,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const newStage = col.dataset.stage;
             const url = draggedCard.dataset.stageUrl;
+            const prevCol = draggedCard.parentElement;
+            if (!prevCol || prevCol === col) return;
+
+            const updateBadge = column => {
+                const badge = column.closest('[data-stage]')?.querySelector('.tag');
+                if (badge) badge.textContent = String(column.querySelectorAll('.kanban-card').length);
+            };
+
             col.appendChild(draggedCard);
+            updateBadge(prevCol);
+            updateBadge(col);
 
             try {
-                await fetch(url, {
+                const res = await fetch(url, {
                     method: 'PATCH',
                     headers: {
                         'Content-Type': 'application/json',
@@ -86,7 +96,16 @@ document.addEventListener('DOMContentLoaded', () => {
                     },
                     body: JSON.stringify({ stage: newStage }),
                 });
+
+                if (!res.ok) {
+                    prevCol.appendChild(draggedCard);
+                    updateBadge(prevCol);
+                    updateBadge(col);
+                }
             } catch (err) {
+                prevCol.appendChild(draggedCard);
+                updateBadge(prevCol);
+                updateBadge(col);
                 console.error(err);
             }
         });

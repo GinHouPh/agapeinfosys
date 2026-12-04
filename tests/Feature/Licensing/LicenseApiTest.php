@@ -6,6 +6,7 @@ use App\Models\DomainBinding;
 use App\Models\License;
 use App\Models\SoftwareProduct;
 use App\Models\SoftwareRelease;
+use App\Services\Licensing\AgapeLicenseService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -83,7 +84,6 @@ class LicenseApiTest extends TestCase
                 'tier',
                 'channel',
                 'activation_hash',
-                'client_salt',
                 'features',
             ]);
 
@@ -284,9 +284,12 @@ class LicenseApiTest extends TestCase
 
         $this->assertEquals(1, $license->activeBindings()->count());
 
+        $hash = app(AgapeLicenseService::class)->generateActivationHash($license, 'oldhost.com');
+
         $response = $this->postJson(route('api.license.deactivate'), [
             'license_key' => $license->license_key,
             'domain' => 'oldhost.com',
+            'activation_hash' => $hash,
         ]);
 
         $response->assertStatus(200)
@@ -381,6 +384,8 @@ class LicenseApiTest extends TestCase
 
     public function test_cashfree_webhook_creates_agape_license(): void
     {
+        config(['services.cashfree.secret_key' => 'test-cashfree-secret']);
+
         $payload = [
             'data' => [
                 'order' => [
@@ -399,7 +404,23 @@ class LicenseApiTest extends TestCase
             ],
         ];
 
-        $response = $this->postJson(route('api.license.webhooks.cashfree'), $payload);
+        $timestamp = (string) time();
+        $rawBody = json_encode($payload, JSON_THROW_ON_ERROR);
+        $signature = base64_encode(hash_hmac('sha256', $timestamp.$rawBody, 'test-cashfree-secret', true));
+
+        $response = $this->call(
+            'POST',
+            route('api.license.webhooks.cashfree'),
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_X_WEBHOOK_TIMESTAMP' => $timestamp,
+                'HTTP_X_WEBHOOK_SIGNATURE' => $signature,
+            ],
+            $rawBody
+        );
 
         $response->assertStatus(200)
             ->assertJson([

@@ -44,7 +44,7 @@ class LocaleController extends Controller
 
         $segments = explode('/', trim($path, '/'));
 
-        if (($segments[0] ?? '') !== '' && preg_match('/^[a-z]{2}$/i', $segments[0]) === 1) {
+        if (($segments[0] ?? '') !== '' && preg_match('/^[a-z]{2}(-[a-z]{2})?$/i', $segments[0]) === 1) {
             array_shift($segments);
         }
 

@@ -52,6 +52,7 @@ class PhonePeDriver implements PaymentGatewayDriver
             'requestId' => (string) $payable->paymentReference(),
             'amount' => $payable->paymentAmount(),
             'merchantOrderId' => (string) $payable->paymentReference(),
+            'redirectUrl' => $payable->paymentReturnUrl(),
             'callbackUrl' => route('checkout.webhook', 'phonepe'),
             'redirectMode' => 'POST',
         ];
@@ -116,15 +117,15 @@ class PhonePeDriver implements PaymentGatewayDriver
             return false;
         }
 
-        $signature = (string) $request->header('X-SIGNATURE', '');
+        $signature = (string) $request->header('X-VERIFY', $request->header('X-SIGNATURE', ''));
 
         if ($signature === '') {
             return false;
         }
 
-        $payload = base64_encode($request->getContent());
+        $encodedPayload = (string) ($request->input('response') ?: base64_encode($request->getContent()));
 
-        $expected = hash('sha256', $payload.$request->path().$salt)
+        $expected = hash('sha256', $encodedPayload.$salt)
             .'###'.($credentials['salt_index'] ?? '1');
 
         return hash_equals($expected, $signature);
@@ -155,6 +156,11 @@ class PhonePeDriver implements PaymentGatewayDriver
 
         if ($response->failed() || ($response->json('code') ?? '') !== 'SUCCESS') {
             return null;
+        }
+
+        $amount = $response->json('data.amount');
+        if ($amount !== null && (int) $amount !== $payable->paymentAmount()) {
+            return false;
         }
 
         return ($response->json('data.state') ?? '') === 'COMPLETED';

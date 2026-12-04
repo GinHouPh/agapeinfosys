@@ -79,7 +79,7 @@
          data-field-type="{{ $field->type->value }}"
          data-field-required="{{ $field->is_required ? '1' : '0' }}"
          @if ($hasTextInput) data-has-text-input="1" @endif
-         @if ($condition !== []) data-condition="{{ json_encode($condition) }}" @endif>
+         @if ($condition !== []) data-condition="{{ json_encode($condition) }}" data-condition-match="{{ $conditionMatch }}" @endif>
         <fieldset class="space-y-4">
             <legend class="field__label">
                 {{ $field->label }}@if ($field->is_required) <span class="text-accent">*</span> @endif
@@ -129,7 +129,7 @@
          data-field-type="{{ $field->type->value }}"
          data-field-required="{{ $field->is_required ? '1' : '0' }}"
          @if ($hasTextInput) data-has-text-input="1" @endif
-         @if ($condition !== []) data-condition="{{ json_encode($condition) }}" @endif>
+         @if ($condition !== []) data-condition="{{ json_encode($condition) }}" data-condition-match="{{ $conditionMatch }}" @endif>
         <fieldset class="space-y-4">
             <legend class="field__label">
                 {{ $field->label }}@if ($field->is_required) <span class="text-accent">*</span> @endif

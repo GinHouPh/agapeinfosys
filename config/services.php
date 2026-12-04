@@ -37,6 +37,7 @@ return [
 
     'envato' => [
         'api_token' => env('ENVATO_API_TOKEN'),
+        'webhook_secret' => env('ENVATO_WEBHOOK_SECRET'),
     ],
 
     'cashfree' => [

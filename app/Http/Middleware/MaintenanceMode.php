@@ -27,6 +27,10 @@ class MaintenanceMode
             return $next($request);
         }
 
+        if ($request->is('admin/login', 'login', 'forgot-password', 'reset-password', 'reset-password/*')) {
+            return $next($request);
+        }
+
         $user = $request->user();
 
         if ($user instanceof User && $user->hasAnyPermission()) {

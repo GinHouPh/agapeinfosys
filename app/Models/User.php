@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,7 +15,7 @@ use Illuminate\Support\Collection;
 
 #[Fillable(['name', 'email', 'phone', 'password', 'is_admin'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
@@ -128,7 +128,7 @@ class User extends Authenticatable
     */
 
     /**
-     * The checkout orders placed with this client's email address.
+     * The checkout orders placed with this client's verified email address.
      */
     public function orders(): HasMany
     {
@@ -136,7 +136,7 @@ class User extends Authenticatable
     }
 
     /**
-     * The subscriptions held under this client's email address.
+     * The subscriptions held under this client's verified email address.
      */
     public function subscriptions(): HasMany
     {

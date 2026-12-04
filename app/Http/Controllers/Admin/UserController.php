@@ -86,11 +86,24 @@ class UserController extends Controller
      */
     public function store(StoreUserRequest $request): RedirectResponse
     {
+        $actor = $request->user();
+        $wantsAdmin = $request->boolean('is_admin');
+
+        if ($wantsAdmin && ! $actor->isAdmin()) {
+            abort(403, 'Only superusers can create superuser accounts.');
+        }
+
+        if ($request->filled('roles') && ! $actor->hasPermission('roles.manage')) {
+            abort(403, 'You do not have permission to assign roles.');
+        }
+
         $user = User::create($request->safe()->except(['is_admin', 'roles']) + [
-            'is_admin' => $request->boolean('is_admin'),
+            'is_admin' => $actor->isAdmin() ? $wantsAdmin : false,
         ]);
 
-        $user->roles()->sync($request->input('roles', []));
+        if ($actor->hasPermission('roles.manage')) {
+            $user->roles()->sync($request->input('roles', []));
+        }
 
         return redirect()
             ->route('admin.users.index')
@@ -115,14 +128,30 @@ class UserController extends Controller
      */
     public function update(UpdateUserRequest $request, User $user): RedirectResponse
     {
-        if ($request->user()->is($user) && ! $request->boolean('is_admin')) {
+        $actor = $request->user();
+
+        if ($user->isAdmin() && ! $actor->isAdmin()) {
+            abort(403, 'Only superusers can modify superuser accounts.');
+        }
+
+        $wantsAdmin = $request->boolean('is_admin');
+
+        if ($wantsAdmin !== (bool) $user->is_admin && ! $actor->isAdmin()) {
+            abort(403, 'Only superusers can grant or revoke superuser access.');
+        }
+
+        if ($actor->is($user) && $user->is_admin && ! $wantsAdmin) {
             return back()
                 ->withInput()
                 ->withErrors(['is_admin' => 'You cannot remove your own administrator access.']);
         }
 
+        if ($request->has('roles') && ! $actor->hasPermission('roles.manage')) {
+            abort(403, 'You do not have permission to assign roles.');
+        }
+
         $attributes = $request->safe()->except(['password', 'is_admin', 'roles'])
-            + ['is_admin' => $request->boolean('is_admin')];
+            + ['is_admin' => $actor->isAdmin() ? $wantsAdmin : (bool) $user->is_admin];
 
         if ($request->filled('password')) {
             $attributes['password'] = $request->validated('password');
@@ -130,7 +159,9 @@ class UserController extends Controller
 
         $user->update($attributes);
 
-        $user->roles()->sync($request->input('roles', []));
+        if ($actor->hasPermission('roles.manage')) {
+            $user->roles()->sync($request->input('roles', []));
+        }
 
         return redirect()
             ->route('admin.users.index')
@@ -144,6 +175,10 @@ class UserController extends Controller
     {
         if ($request->user()->is($user)) {
             return back()->withErrors(['user' => 'You cannot delete your own account.']);
+        }
+
+        if ($user->isAdmin() && ! $request->user()->isAdmin()) {
+            abort(403, 'Only superusers can delete superuser accounts.');
         }
 
         $user->delete();

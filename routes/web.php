@@ -93,6 +93,8 @@ use App\Http\Controllers\Shop\CheckoutController as ShopCheckoutController;
 use App\Http\Controllers\Shop\ShopController;
 use App\Http\Controllers\ShowcaseController;
 use App\Http\Controllers\SitemapController;
+use Illuminate\Foundation\Auth\EmailVerificationRequest;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
@@ -206,6 +208,18 @@ Route::post('/reset-password', [NewPasswordController::class, 'store'])
 
 Route::prefix('dashboard')->middleware('auth')->group(function (): void {
     Route::post('/logout', [ClientLoginController::class, 'destroy'])->name('logout');
+
+    Route::get('/email/verify/{id}/{hash}', function (EmailVerificationRequest $request) {
+        $request->fulfill();
+
+        return redirect()->route('dashboard.index')->with('status', 'Email address verified.');
+    })->middleware(['signed', 'throttle:6,1'])->name('verification.verify');
+
+    Route::post('/email/verification-notification', function (Request $request) {
+        $request->user()->sendEmailVerificationNotification();
+
+        return back()->with('status', 'Verification link sent.');
+    })->middleware('throttle:6,1')->name('verification.send');
 
     Route::get('/', [ClientDashboardController::class, 'index'])->name('dashboard.index');
 
@@ -619,12 +633,14 @@ Route::prefix('admin')->group(function (): void {
                 ->middleware('can:crm.marketing.manage')
                 ->name('automation.toggle');
 
-            Route::get('notifications', [CrmNotificationController::class, 'index'])
-                ->name('notifications.index');
-            Route::post('notifications/{notification}/read', [CrmNotificationController::class, 'markRead'])
-                ->name('notifications.read');
-            Route::post('notifications/read-all', [CrmNotificationController::class, 'markAllRead'])
-                ->name('notifications.read-all');
+            Route::prefix('notifications')->middleware('can:crm.dashboard.view')->group(function (): void {
+                Route::get('/', [CrmNotificationController::class, 'index'])
+                    ->name('notifications.index');
+                Route::post('/{notification}/read', [CrmNotificationController::class, 'markRead'])
+                    ->name('notifications.read');
+                Route::post('/read-all', [CrmNotificationController::class, 'markAllRead'])
+                    ->name('notifications.read-all');
+            });
         });
     });
 });

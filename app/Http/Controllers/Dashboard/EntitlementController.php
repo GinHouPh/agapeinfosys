@@ -21,17 +21,21 @@ class EntitlementController extends Controller
     {
         $user = $request->user();
 
-        $subscriptions = $user->subscriptions()
-            ->with(['product', 'plan'])
-            ->orderByDesc('id')
-            ->get();
+        $subscriptions = $user->hasVerifiedEmail()
+            ? $user->subscriptions()
+                ->with(['product', 'plan'])
+                ->orderByDesc('id')
+                ->get()
+            : collect();
 
         $subscribedProductIds = $subscriptions->pluck('product_id')->filter()->unique();
 
-        $oneTimeOrders = $this->oneTimeOrders(
-            $user->orders()->with(['product', 'plan'])->paid()->orderByDesc('id')->get(),
-            $subscribedProductIds,
-        );
+        $oneTimeOrders = $user->hasVerifiedEmail()
+            ? $this->oneTimeOrders(
+                $user->orders()->with(['product', 'plan'])->paid()->orderByDesc('id')->get(),
+                $subscribedProductIds,
+            )
+            : collect();
 
         return view('dashboard.access.index', [
             'subscriptions' => $subscriptions,

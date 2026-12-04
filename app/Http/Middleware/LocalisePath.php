@@ -26,7 +26,7 @@ class LocalisePath
      *
      * @var list<string>
      */
-    private const EXCLUDED = ['api', 'admin', 'up', 'telescope', 'horizon'];
+    private const EXCLUDED = ['api', 'api/*', 'admin', 'admin/*', 'up', 'telescope', 'telescope/*', 'horizon', 'horizon/*'];
 
     /**
      * @param  Closure(Request): Response  $next

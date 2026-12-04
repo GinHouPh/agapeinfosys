@@ -42,6 +42,8 @@
                                         <td class="text-muted">
                                             @if ($line['plan']->isRecurring())
                                                 Every {{ \App\Enums\BillingType::intervalLabel($line['plan']->interval_days ?? 30) }}
+                                            @elseif ($line['plan']->isLifetime())
+                                                Lifetime access
                                             @else
                                                 {{ $line['plan']->validity_days ?? 365 }} days
                                             @endif

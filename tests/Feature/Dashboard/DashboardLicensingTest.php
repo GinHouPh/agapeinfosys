@@ -217,6 +217,7 @@ class DashboardLicensingTest extends TestCase
     public function test_cashfree_webhook_queues_license_issued_email(): void
     {
         Mail::fake();
+        config(['services.cashfree.secret_key' => 'test-cashfree-secret']);
 
         SoftwareProduct::create([
             'name' => 'SRS Genie',
@@ -242,7 +243,23 @@ class DashboardLicensingTest extends TestCase
             ],
         ];
 
-        $response = $this->postJson(route('api.license.webhooks.cashfree'), $payload);
+        $timestamp = (string) time();
+        $rawBody = json_encode($payload, JSON_THROW_ON_ERROR);
+        $signature = base64_encode(hash_hmac('sha256', $timestamp.$rawBody, 'test-cashfree-secret', true));
+
+        $response = $this->call(
+            'POST',
+            route('api.license.webhooks.cashfree'),
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_X_WEBHOOK_TIMESTAMP' => $timestamp,
+                'HTTP_X_WEBHOOK_SIGNATURE' => $signature,
+            ],
+            $rawBody
+        );
         $response->assertStatus(200);
 
         Mail::assertQueued(LicenseIssuedMail::class, function ($mail) {

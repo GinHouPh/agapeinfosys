@@ -23,7 +23,7 @@ class RecordTraffic
      *
      * @var list<string>
      */
-    private const IGNORED = ['admin', 'api', 'up', 'telescope', 'horizon'];
+    private const IGNORED = ['admin', 'admin/*', 'api', 'api/*', 'up', 'telescope', 'telescope/*', 'horizon', 'horizon/*'];
 
     /**
      * @param  Closure(Request): Response  $next

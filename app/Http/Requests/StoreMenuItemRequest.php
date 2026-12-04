@@ -14,7 +14,7 @@ class StoreMenuItemRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->isAdmin() === true;
+        return $this->user()?->hasPermission('navigation.manage') === true;
     }
 
     /**

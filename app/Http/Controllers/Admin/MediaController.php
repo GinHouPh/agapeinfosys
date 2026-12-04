@@ -74,7 +74,12 @@ class MediaController extends Controller
     public function store(Request $request, MediaService $media): RedirectResponse
     {
         $request->validate([
-            'file' => ['required', 'file', 'max:20480'],
+            'file' => [
+                'required',
+                'file',
+                'max:20480',
+                'mimes:jpg,jpeg,png,gif,webp,avif,pdf,doc,docx,xls,xlsx,csv,txt,mp4,webm,mp3,wav,zip',
+            ],
         ]);
 
         $item = $media->store(

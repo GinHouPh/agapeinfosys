@@ -43,6 +43,18 @@ class IssueLicenseCommand extends Command
         $username = $this->option('username') ?: Str::before($email, '@');
         $months = (int) $this->option('months');
 
+        if (! in_array($tier, ['regular', 'extended', 'agency', 'enterprise'], true)) {
+            $this->error("Invalid tier [{$tier}]. Allowed: regular, extended, agency, enterprise.");
+
+            return self::FAILURE;
+        }
+
+        if (! in_array($channel, ['agape_direct', 'envato'], true)) {
+            $this->error("Invalid channel [{$channel}]. Allowed: agape_direct, envato.");
+
+            return self::FAILURE;
+        }
+
         $product = SoftwareProduct::where('slug', $productSlug)->first();
 
         if ($product === null) {
@@ -59,7 +71,7 @@ class IssueLicenseCommand extends Command
         };
 
         $maxDomains = $this->option('domains') ? (int) $this->option('domains') : $defaultMaxDomains;
-        $productPrefix = strtoupper(substr($product->slug, 0, 3));
+        $productPrefix = strtoupper(substr(preg_replace('/[^a-zA-Z0-9]/', '', $product->slug) ?? '', 0, 3)) ?: 'AGP';
         $licenseKey = $licenseService->generateLicenseKey($productPrefix);
 
         $license = License::create([

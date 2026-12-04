@@ -50,11 +50,16 @@ class CrmDocumentController extends Controller
             'project_id' => ['nullable', 'exists:crm_projects,id'],
             'deal_id' => ['nullable', 'exists:crm_deals,id'],
             'contract_id' => ['nullable', 'exists:crm_contracts,id'],
-            'file' => ['required', 'file', 'max:20480'],
+            'file' => [
+                'required',
+                'file',
+                'max:20480',
+                'mimes:pdf,doc,docx,xls,xlsx,csv,txt,png,jpg,jpeg,webp,zip',
+            ],
         ]);
 
         $file = $request->file('file');
-        $path = $file->store('crm/documents', 'public');
+        $path = $file->store('crm/documents', 'local');
 
         CrmDocument::query()->create([
             'title' => $validated['title'],
@@ -77,13 +82,15 @@ class CrmDocumentController extends Controller
 
     public function download(CrmDocument $document): StreamedResponse
     {
-        abort_unless(Storage::disk('public')->exists($document->file_path), 404);
+        $disk = Storage::disk('local')->exists($document->file_path) ? 'local' : 'public';
+        abort_unless(Storage::disk($disk)->exists($document->file_path), 404);
 
-        return Storage::disk('public')->download($document->file_path, $document->file_name);
+        return Storage::disk($disk)->download($document->file_path, $document->file_name);
     }
 
     public function destroy(CrmDocument $document): RedirectResponse
     {
+        Storage::disk('local')->delete($document->file_path);
         Storage::disk('public')->delete($document->file_path);
         $document->delete();
 

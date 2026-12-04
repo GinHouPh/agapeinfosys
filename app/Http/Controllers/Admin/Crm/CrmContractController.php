@@ -95,7 +95,12 @@ class CrmContractController extends Controller
         $data = $this->validated($request);
 
         if ($request->hasFile('document')) {
-            $data['document_path'] = $request->file('document')->store('crm/contracts', 'public');
+            if ($contract->document_path) {
+                Storage::disk('local')->delete($contract->document_path);
+                Storage::disk('public')->delete($contract->document_path);
+            }
+
+            $data['document_path'] = $request->file('document')->store('crm/contracts', 'local');
         }
 
         $contract->update($data);
@@ -107,6 +112,11 @@ class CrmContractController extends Controller
 
     public function destroy(CrmContract $contract): RedirectResponse
     {
+        if ($contract->document_path) {
+            Storage::disk('local')->delete($contract->document_path);
+            Storage::disk('public')->delete($contract->document_path);
+        }
+
         $contract->delete();
 
         return redirect()
@@ -134,7 +144,7 @@ class CrmContractController extends Controller
             'status' => ['required', Rule::enum(CrmContractStatus::class)],
             'terms' => ['nullable', 'string'],
             'owner_id' => ['nullable', 'exists:users,id'],
-            'document' => ['nullable', 'file', 'max:10240'],
+            'document' => ['nullable', 'file', 'max:10240', 'mimes:pdf,doc,docx,png,jpg,jpeg,webp'],
         ]);
     }
 }

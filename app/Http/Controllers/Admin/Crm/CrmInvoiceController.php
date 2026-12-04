@@ -35,7 +35,7 @@ class CrmInvoiceController extends Controller
 
         $summary = [
             'total_billed' => (float) CrmInvoice::query()->whereNot('status', CrmInvoiceStatus::Cancelled->value)->sum('total'),
-            'total_collected' => (float) CrmInvoice::query()->sum('paid_amount'),
+            'total_collected' => (float) CrmInvoice::query()->whereNot('status', CrmInvoiceStatus::Cancelled->value)->sum('paid_amount'),
             'overdue_count' => CrmInvoice::query()->where('status', CrmInvoiceStatus::Overdue->value)->count(),
         ];
         $summary['outstanding'] = max(0, $summary['total_billed'] - $summary['total_collected']);
@@ -122,6 +122,13 @@ class CrmInvoiceController extends Controller
             $items = $this->validatedItems($request);
             $totals = $this->calculateTotals($items, (float) ($data['discount_amount'] ?? 0));
 
+            $paidAmount = (float) $invoice->paid_amount;
+            if ($data['status'] !== CrmInvoiceStatus::Cancelled->value && $paidAmount > 0) {
+                $data['status'] = $paidAmount >= (float) $totals['total']
+                    ? CrmInvoiceStatus::Paid->value
+                    : CrmInvoiceStatus::PartiallyPaid->value;
+            }
+
             $invoice->update(array_merge($data, $totals));
             $invoice->items()->delete();
             $invoice->items()->createMany($items);
@@ -134,8 +141,17 @@ class CrmInvoiceController extends Controller
 
     public function recordPayment(Request $request, CrmInvoice $invoice): RedirectResponse
     {
+        if ($invoice->status === CrmInvoiceStatus::Cancelled) {
+            return back()->withErrors(['amount' => 'Cannot record a payment against a cancelled invoice.']);
+        }
+
+        $outstanding = max(0, round((float) $invoice->total - (float) $invoice->paid_amount, 2));
+        if ($outstanding <= 0) {
+            return back()->withErrors(['amount' => 'This invoice is already fully paid.']);
+        }
+
         $validated = $request->validate([
-            'amount' => ['required', 'numeric', 'min:0.01'],
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:'.$outstanding],
             'payment_date' => ['required', 'date'],
             'payment_method' => ['required', Rule::enum(CrmPaymentMethod::class)],
             'transaction_reference' => ['nullable', 'string', 'max:255'],

@@ -29,13 +29,17 @@ class PaymentWebhookController extends Controller
     {
         $gateway = $this->gateways->defaultGatewayFor($driver);
 
-        if ($gateway === null) {
+        if ($gateway === null || ! $gateway->is_enabled) {
             abort(404);
         }
 
         $resolved = $this->gateways->make($gateway);
 
         $signatureValid = $resolved->verifyWebhookSignature($request);
+
+        if ($driver === 'sandbox' && ! $signatureValid) {
+            abort(403, 'Invalid webhook signature.');
+        }
 
         [$reference, $eventType] = $this->extractOrder($driver, $request);
 
@@ -46,6 +50,10 @@ class PaymentWebhookController extends Controller
         $order = Order::query()->where('reference', $reference)->first();
 
         if ($order !== null) {
+            if ($order->payment_gateway_id !== null && $order->payment_gateway_id !== $gateway->getKey()) {
+                return response('ignored', 200);
+            }
+
             // Never trust the payload alone — ask the provider.
             if ($resolved->confirm($order) !== true) {
                 return response('unconfirmed', 200);
@@ -71,6 +79,10 @@ class PaymentWebhookController extends Controller
         $shopOrder = ShopOrder::query()->where('reference', $reference)->first();
 
         if ($shopOrder !== null) {
+            if ($shopOrder->payment_gateway_id !== null && $shopOrder->payment_gateway_id !== $gateway->getKey()) {
+                return response('ignored', 200);
+            }
+
             if ($resolved->confirm($shopOrder) !== true) {
                 return response('unconfirmed', 200);
             }

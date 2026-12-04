@@ -18,8 +18,10 @@ class OrderController extends Controller
      */
     public function index(Request $request): View
     {
-        $orders = $request->user()
-            ->orders()
+        $user = $request->user();
+
+        $orders = $user->orders()
+            ->when(! $user->hasVerifiedEmail(), fn ($query) => $query->whereRaw('1 = 0'))
             ->with(['product', 'plan'])
             ->orderByDesc('id')
             ->paginate(12);
@@ -32,7 +34,12 @@ class OrderController extends Controller
      */
     public function show(Request $request, Order $order): View
     {
-        abort_unless($order->email === $request->user()->email, 404);
+        $user = $request->user();
+
+        abort_unless(
+            $user->hasVerifiedEmail() && strcasecmp((string) $order->email, (string) $user->email) === 0,
+            404
+        );
 
         $order->load(['product', 'plan', 'gateway', 'subscription.plan']);
 

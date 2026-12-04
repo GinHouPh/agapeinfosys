@@ -15,6 +15,7 @@ use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class CrmProposalController extends Controller
@@ -96,23 +97,29 @@ class CrmProposalController extends Controller
 
     public function convertToProject(CrmProposal $proposal): RedirectResponse
     {
-        $project = CrmProject::query()->create([
-            'name' => $proposal->title,
-            'company_id' => $proposal->company_id,
-            'contact_id' => $proposal->contact_id,
-            'deal_id' => $proposal->deal_id,
-            'manager_id' => $proposal->owner_id ?? auth()->id(),
-            'status' => CrmProjectStatus::Upcoming,
-            'priority' => CrmPriority::Medium,
-            'budget' => $proposal->estimated_value,
-            'currency' => $proposal->currency,
-            'start_date' => now()->toDateString(),
-            'description' => $proposal->scope_of_work ?: $proposal->executive_summary,
-        ]);
-
-        if ($proposal->status !== CrmProposalStatus::Accepted) {
-            $proposal->update(['status' => CrmProposalStatus::Accepted]);
+        if (in_array($proposal->status, [CrmProposalStatus::Accepted, CrmProposalStatus::Rejected], true)) {
+            return back()->withErrors(['proposal' => 'Only pending or sent proposals can be converted to a project.']);
         }
+
+        $project = DB::transaction(function () use ($proposal): CrmProject {
+            $project = CrmProject::query()->create([
+                'name' => $proposal->title,
+                'company_id' => $proposal->company_id,
+                'contact_id' => $proposal->contact_id,
+                'deal_id' => $proposal->deal_id,
+                'manager_id' => $proposal->owner_id ?? auth()->id(),
+                'status' => CrmProjectStatus::Upcoming,
+                'priority' => CrmPriority::Medium,
+                'budget' => $proposal->estimated_value,
+                'currency' => $proposal->currency,
+                'start_date' => now()->toDateString(),
+                'description' => $proposal->scope_of_work ?: $proposal->executive_summary,
+            ]);
+
+            $proposal->update(['status' => CrmProposalStatus::Accepted]);
+
+            return $project;
+        });
 
         return redirect()
             ->route('admin.crm.projects.show', $project)

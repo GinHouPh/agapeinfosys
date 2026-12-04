@@ -29,11 +29,27 @@ class ProfileController extends Controller
      */
     public function update(UpdateProfileRequest $request): RedirectResponse
     {
-        $request->user()->update($request->validated());
+        $user = $request->user();
+        $validated = $request->validated();
+        $emailChanged = strcasecmp((string) $user->email, (string) $validated['email']) !== 0;
+
+        $user->fill($validated);
+
+        if ($emailChanged) {
+            $user->email_verified_at = null;
+        }
+
+        $user->save();
+
+        if ($emailChanged) {
+            $user->sendEmailVerificationNotification();
+        }
 
         return redirect()
             ->route('dashboard.profile.edit')
-            ->with('status', 'Profile updated.');
+            ->with('status', $emailChanged
+                ? 'Profile updated. Please verify your new email address to access purchases linked to it.'
+                : 'Profile updated.');
     }
 
     /**

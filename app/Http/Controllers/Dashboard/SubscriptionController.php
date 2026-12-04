@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Dashboard;
 use App\Enums\SubscriptionStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Subscription;
+use App\Services\Payments\Drivers\CashfreeDriver;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 /**
  * A client's subscriptions, including self-service cancellation.
@@ -19,8 +21,10 @@ class SubscriptionController extends Controller
      */
     public function index(Request $request): View
     {
-        $subscriptions = $request->user()
-            ->subscriptions()
+        $user = $request->user();
+
+        $subscriptions = $user->subscriptions()
+            ->when(! $user->hasVerifiedEmail(), fn ($query) => $query->whereRaw('1 = 0'))
             ->with(['product', 'plan', 'lastOrder'])
             ->orderByDesc('id')
             ->paginate(12);
@@ -37,10 +41,28 @@ class SubscriptionController extends Controller
      */
     public function cancel(Request $request, Subscription $subscription): RedirectResponse
     {
-        abort_unless($subscription->email === $request->user()->email, 404);
+        $user = $request->user();
+
+        abort_unless(
+            $user->hasVerifiedEmail() && strcasecmp((string) $subscription->email, (string) $user->email) === 0,
+            404
+        );
 
         if ($subscription->status !== SubscriptionStatus::Active) {
             return back()->with('status', 'This subscription is not active, so there is nothing to cancel.');
+        }
+
+        $subscription->loadMissing('lastOrder.gateway');
+        $lastOrder = $subscription->lastOrder;
+
+        if ($lastOrder !== null && $lastOrder->gateway?->driver === 'cashfree') {
+            try {
+                (new CashfreeDriver($lastOrder->gateway))->cancelSubscription($lastOrder->paymentReference());
+            } catch (\Throwable $e) {
+                Log::warning('Failed to cancel remote Cashfree subscription: '.$e->getMessage(), [
+                    'subscription_id' => $subscription->id,
+                ]);
+            }
         }
 
         $subscription->update([

@@ -165,7 +165,21 @@ class PayPalDriver implements PaymentGatewayDriver
             return null;
         }
 
-        return ($response->json('status') ?? '') === 'COMPLETED';
+        if (($response->json('status') ?? '') !== 'COMPLETED') {
+            return false;
+        }
+
+        $amountValue = data_get($response->json(), 'purchase_units.0.amount.value');
+        if ($amountValue !== null && (int) round(((float) $amountValue) * 100) !== $payable->paymentAmount()) {
+            return false;
+        }
+
+        $currencyCode = data_get($response->json(), 'purchase_units.0.amount.currency_code');
+        if ($currencyCode !== null && strcasecmp((string) $currencyCode, $payable->paymentCurrency()) !== 0) {
+            return false;
+        }
+
+        return true;
     }
 
     public function isRedirectBased(): bool

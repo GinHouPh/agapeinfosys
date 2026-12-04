@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreRegistrationRequest;
 use App\Models\User;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
@@ -36,6 +37,8 @@ class RegisterController extends Controller
         $user = User::create(
             $request->safe()->only(['name', 'email', 'phone', 'password']) + ['is_admin' => false]
         );
+
+        event(new Registered($user));
 
         Auth::login($user);
 

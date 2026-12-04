@@ -73,7 +73,7 @@ class AdminSoftwareReleaseController extends Controller
             'min_php_version' => ['required', 'string', 'max:10'],
             'changelog' => ['nullable', 'string'],
             'release_file' => ['nullable', 'file', 'mimes:zip', 'max:102400'], // max 100MB
-            'file_path' => ['nullable', 'string', 'max:255'],
+            'file_path' => ['nullable', 'string', 'max:255', 'not_regex:/\.\./'],
             'sha256_checksum' => ['nullable', 'string', 'size:64'],
             'is_prerelease' => ['sometimes', 'boolean'],
             'is_active' => ['sometimes', 'boolean'],
@@ -157,18 +157,14 @@ class AdminSoftwareReleaseController extends Controller
     public function download(SoftwareRelease $release): BinaryFileResponse|RedirectResponse
     {
         $filename = "{$release->product?->slug}-v{$release->version}.zip";
+        $disk = (string) config('services.licensing.release_disk', 'local');
 
-        if (Storage::disk('local')->exists($release->file_path)) {
+        if (! str_contains($release->file_path, '..') && Storage::disk($disk)->exists($release->file_path)) {
             return response()->download(
-                Storage::disk('local')->path($release->file_path),
+                Storage::disk($disk)->path($release->file_path),
                 $filename,
                 ['Content-Type' => 'application/zip']
             );
-        }
-
-        $fallbackPath = storage_path('app/'.$release->file_path);
-        if (file_exists($fallbackPath)) {
-            return response()->download($fallbackPath, $filename, ['Content-Type' => 'application/zip']);
         }
 
         return back()->withErrors(['error' => 'Release archive file was not found on server storage.']);
@@ -193,8 +189,10 @@ class AdminSoftwareReleaseController extends Controller
      */
     public function destroy(SoftwareRelease $release): RedirectResponse
     {
-        if (Storage::disk('local')->exists($release->file_path)) {
-            Storage::disk('local')->delete($release->file_path);
+        $disk = (string) config('services.licensing.release_disk', 'local');
+
+        if (! str_contains($release->file_path, '..') && Storage::disk($disk)->exists($release->file_path)) {
+            Storage::disk($disk)->delete($release->file_path);
         }
 
         $release->delete();

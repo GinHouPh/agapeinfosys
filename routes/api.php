@@ -50,7 +50,7 @@ Route::prefix('v1')->middleware('product.api')->group(function (): void {
 | Used by client applications (e.g. SMT mobile app) via X-Agape-Key or product slug.
 |
 */
-Route::prefix('v1')->group(function (): void {
+Route::prefix('v1')->middleware(['throttle:30,1'])->group(function (): void {
     Route::post('/checkout/session', CheckoutSessionController::class.'@store')
         ->name('api.checkout.session');
 

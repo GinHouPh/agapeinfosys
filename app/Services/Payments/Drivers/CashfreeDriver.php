@@ -176,7 +176,45 @@ class CashfreeDriver implements PaymentGatewayDriver
             return null;
         }
 
-        return ($response->json('order_status') ?? '') === 'PAID';
+        if (($response->json('order_status') ?? '') !== 'PAID') {
+            return false;
+        }
+
+        $orderAmount = $response->json('order_amount');
+        if ($orderAmount !== null && (int) round(((float) $orderAmount) * 100) !== $payable->paymentAmount()) {
+            return false;
+        }
+
+        $orderCurrency = $response->json('order_currency');
+        if ($orderCurrency !== null && strcasecmp((string) $orderCurrency, $payable->paymentCurrency()) !== 0) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Cancel an active Cashfree subscription mandate so future charges stop.
+     */
+    public function cancelSubscription(string $subscriptionId): bool
+    {
+        $credentials = $this->gateway->credentials();
+        $clientId = $credentials['client_id'] ?? '';
+        $clientSecret = $credentials['client_secret'] ?? '';
+
+        if ($clientId === '' || $clientSecret === '') {
+            return false;
+        }
+
+        $response = Http::withHeaders($this->authHeaders($credentials))
+            ->connectTimeout(5)
+            ->timeout(15)
+            ->acceptJson()
+            ->post($this->base().'/subscriptions/'.$subscriptionId.'/manage', [
+                'action' => 'CANCEL',
+            ]);
+
+        return $response->successful();
     }
 
     public function isRedirectBased(): bool

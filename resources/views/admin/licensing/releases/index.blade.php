@@ -10,6 +10,12 @@
         </div>
     @endif
 
+    @if ($errors->any())
+        <div class="mb-6 rounded-none border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+            {{ $errors->first() }}
+        </div>
+    @endif
+
     <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <form method="GET" action="{{ route('admin.licensing.releases.index') }}" class="flex w-full max-w-md gap-2">
             <select name="product_id" class="input !w-auto !border-b-0 !bg-ink !px-4 !py-2.5 text-sm">

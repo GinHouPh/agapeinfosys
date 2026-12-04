@@ -118,6 +118,14 @@ class CrmQuotationController extends Controller
 
     public function convertToInvoice(CrmQuotation $quotation): RedirectResponse
     {
+        if (CrmInvoice::query()->where('quotation_id', $quotation->id)->exists()) {
+            return back()->withErrors(['quotation' => 'An invoice has already been created from this quotation.']);
+        }
+
+        if (in_array($quotation->status, [CrmQuotationStatus::Rejected, CrmQuotationStatus::Expired], true)) {
+            return back()->withErrors(['quotation' => 'Rejected or expired quotations cannot be converted to an invoice.']);
+        }
+
         $quotation->load('items');
 
         $invoice = DB::transaction(function () use ($quotation): CrmInvoice {

@@ -66,9 +66,15 @@ class PublishReleaseCommand extends Command
 
         // Copy file to local private storage disk
         $stream = fopen($sourcePath, 'r');
-        Storage::disk('local')->put($targetPath, $stream);
+        $stored = $stream !== false && Storage::disk('local')->put($targetPath, $stream);
         if (is_resource($stream)) {
             fclose($stream);
+        }
+
+        if (! $stored) {
+            $this->error("Failed to store release archive at [{$targetPath}].");
+
+            return self::FAILURE;
         }
 
         $sha256 = hash_file('sha256', $sourcePath) ?: '';

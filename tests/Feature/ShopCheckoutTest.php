@@ -220,10 +220,16 @@ class ShopCheckoutTest extends TestCase
         [$product, $plan] = $this->productWithPlan();
         $order = $this->pendingShopOrder([[$product, $plan]]);
 
-        $this->postJson(route('checkout.webhook', 'sandbox'), [
+        $body = json_encode([
             'reference' => $order->reference,
             'event' => 'sandbox.success',
-        ])->assertOk()->assertSee('ok');
+        ], JSON_THROW_ON_ERROR);
+        $signature = hash_hmac('sha256', $body, (string) config('app.key'));
+
+        $this->call('POST', route('checkout.webhook', 'sandbox'), [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_SANDBOX_SIGNATURE' => $signature,
+        ], $body)->assertOk()->assertSee('ok');
 
         $this->assertSame(OrderStatus::Paid, $order->refresh()->status);
         $this->assertSame(1, Order::count());

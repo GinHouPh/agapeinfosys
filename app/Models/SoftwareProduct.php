@@ -51,6 +51,22 @@ class SoftwareProduct extends Model
      */
     public function latestRelease(): HasOne
     {
-        return $this->hasOne(SoftwareRelease::class, 'product_id')->where('is_active', true)->latestOfMany();
+        return $this->hasOne(SoftwareRelease::class, 'product_id')
+            ->where('is_active', true)
+            ->where('is_prerelease', false)
+            ->latestOfMany();
+    }
+
+    /**
+     * Resolve the highest semantic-version stable active release.
+     */
+    public function latestStableRelease(): ?SoftwareRelease
+    {
+        return $this->releases()
+            ->where('is_active', true)
+            ->where('is_prerelease', false)
+            ->get()
+            ->sort(fn (SoftwareRelease $a, SoftwareRelease $b): int => version_compare($b->version, $a->version))
+            ->first();
     }
 }

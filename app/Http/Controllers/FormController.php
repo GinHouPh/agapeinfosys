@@ -273,12 +273,13 @@ class FormController extends Controller
             }
 
             if ($field->type->isFile()) {
-                $rules[$key] = array_filter([
+                $mimes = $field->acceptedMimes();
+                $rules[$key] = [
                     $base,
                     'file',
                     'max:'.$field->maxUploadKilobytes(),
-                    ($mimes = $field->acceptedMimes()) !== [] ? 'mimes:'.implode(',', $mimes) : null,
-                ]);
+                    'mimes:'.($mimes !== [] ? implode(',', $mimes) : 'pdf,doc,docx,xls,xlsx,csv,txt,png,jpg,jpeg,webp,zip'),
+                ];
 
                 continue;
             }

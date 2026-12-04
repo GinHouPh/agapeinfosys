@@ -29,30 +29,36 @@ class EnvatoVerificationService
         }
 
         $cacheKey = "envato_code_verify_{$code}";
+        $cached = Cache::get($cacheKey);
 
-        return Cache::remember($cacheKey, now()->addHours(6), function () use ($code) {
-            try {
-                $response = Http::withToken($this->apiToken)
-                    ->withHeaders(['User-Agent' => 'AgapeLicensing/1.0'])
-                    ->timeout(10)
-                    ->get('https://api.envato.com/v3/market/author/sale', ['code' => $code]);
+        if (is_array($cached)) {
+            return $cached;
+        }
 
-                if ($response->successful()) {
-                    return $response->json();
-                }
+        try {
+            $response = Http::withToken($this->apiToken)
+                ->withHeaders(['User-Agent' => 'AgapeLicensing/1.0'])
+                ->timeout(10)
+                ->get('https://api.envato.com/v3/market/author/sale', ['code' => $code]);
 
-                Log::warning('Envato verification failed', [
-                    'code' => $code,
-                    'status' => $response->status(),
-                    'body' => $response->body(),
-                ]);
+            if ($response->successful() && is_array($response->json())) {
+                $data = $response->json();
+                Cache::put($cacheKey, $data, now()->addHours(6));
 
-                return null;
-            } catch (Throwable $e) {
-                Log::error('Envato API connection error: '.$e->getMessage());
-
-                return null;
+                return $data;
             }
-        });
+
+            Log::warning('Envato verification failed', [
+                'code' => $code,
+                'status' => $response->status(),
+                'body' => $response->body(),
+            ]);
+
+            return null;
+        } catch (Throwable $e) {
+            Log::error('Envato API connection error: '.$e->getMessage());
+
+            return null;
+        }
     }
 }

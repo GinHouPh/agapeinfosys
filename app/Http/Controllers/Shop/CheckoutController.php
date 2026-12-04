@@ -114,6 +114,16 @@ class CheckoutController extends Controller
         $payload = CheckoutPayload::resolve($order, $driver, session('checkout_session'));
         $form = session('checkout_form');
 
+        if (! is_array($form) && $driver !== null && $driver->driver === 'payu') {
+            $session = app(GatewayManager::class)->make($driver)->createCheckout($order);
+            if ($session->hasForm()) {
+                $form = [
+                    'url' => $session->redirectUrl,
+                    'fields' => $session->formFields,
+                ];
+            }
+        }
+
         return view('shop.pay', [
             'order' => $order,
             'payload' => $payload,

@@ -22,6 +22,8 @@
                         <p class="mt-2 text-sm text-muted">
                             @if ($plan->isRecurring())
                                 Billed every {{ \App\Enums\BillingType::intervalLabel($plan->interval_days ?? 30) }}
+                            @elseif ($plan->isLifetime())
+                                One-time — lifetime access
                             @else
                                 One-time — {{ $plan->validity_days ?? 365 }} days of access
                             @endif

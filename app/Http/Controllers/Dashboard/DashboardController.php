@@ -21,12 +21,16 @@ class DashboardController extends Controller
     {
         $user = $request->user();
 
-        $orders = $user->orders()->with(['product', 'plan'])->orderByDesc('id')->get();
+        $orders = $user->hasVerifiedEmail()
+            ? $user->orders()->with(['product', 'plan'])->orderByDesc('id')->get()
+            : collect();
 
-        $subscriptions = $user->subscriptions()
-            ->with(['product', 'plan'])
-            ->orderByDesc('id')
-            ->get();
+        $subscriptions = $user->hasVerifiedEmail()
+            ? $user->subscriptions()
+                ->with(['product', 'plan'])
+                ->orderByDesc('id')
+                ->get()
+            : collect();
 
         return view('dashboard.index', [
             'paidOrderCount' => $orders->where('status', OrderStatus::Paid)->count(),

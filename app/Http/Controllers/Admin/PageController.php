@@ -178,10 +178,19 @@ class PageController extends Controller
      */
     public function duplicate(Page $page): RedirectResponse
     {
+        $baseSlug = $page->slug.'-copy';
+        $slug = $baseSlug;
+        $suffix = 2;
+
+        while (Page::query()->where('slug', $slug)->exists()) {
+            $slug = "{$baseSlug}-{$suffix}";
+            $suffix++;
+        }
+
         $copy = Page::query()->create([
             'parent_id' => $page->parent_id,
             'title' => $page->title.' (copy)',
-            'slug' => $page->slug.'-copy',
+            'slug' => $slug,
             'status' => PageStatus::Draft,
             'sort_order' => $page->sort_order,
             'meta_description' => $page->meta_description,
@@ -211,6 +220,8 @@ class PageController extends Controller
      */
     public function diff(Page $page, PageRevision $revision, PageDiffService $diff): View
     {
+        abort_unless($revision->page_id === $page->id, 404);
+
         return view('admin.pages.diff', [
             'page' => $page,
             'revision' => $revision,
@@ -223,6 +234,8 @@ class PageController extends Controller
      */
     public function restore(Page $page, PageRevision $revision): RedirectResponse
     {
+        abort_unless($revision->page_id === $page->id, 404);
+
         $page->restore($revision);
 
         return redirect()

@@ -39,7 +39,7 @@ class CrmDashboardController extends Controller
         $openDeals = CrmDeal::query()->where('status', CrmDealStatus::Open->value)->get(['value', 'probability']);
         $wonDealsValue = (float) CrmDeal::query()->where('status', CrmDealStatus::Won->value)->sum('value');
         $totalInvoiced = (float) CrmInvoice::query()->whereNot('status', CrmInvoiceStatus::Cancelled->value)->sum('total');
-        $totalCollected = (float) CrmInvoice::query()->sum('paid_amount');
+        $totalCollected = (float) CrmInvoice::query()->whereNot('status', CrmInvoiceStatus::Cancelled->value)->sum('paid_amount');
 
         $kpis = [
             'total_leads' => $totalLeads,
@@ -58,13 +58,19 @@ class CrmDashboardController extends Controller
             'outstanding_invoices' => max(0, $totalInvoiced - $totalCollected),
         ];
 
-        $funnel = collect(CrmDealStage::cases())->map(function (CrmDealStage $stage): array {
-            $query = CrmDeal::query()->where('stage', $stage->value);
+        $funnelStats = CrmDeal::query()
+            ->selectRaw('stage, count(*) as deals_count, coalesce(sum(value), 0) as deals_value')
+            ->groupBy('stage')
+            ->get()
+            ->keyBy(fn ($row): string => $row->stage instanceof CrmDealStage ? $row->stage->value : (string) $row->stage);
+
+        $funnel = collect(CrmDealStage::cases())->map(function (CrmDealStage $stage) use ($funnelStats): array {
+            $row = $funnelStats->get($stage->value);
 
             return [
                 'label' => $stage->label(),
-                'count' => $query->count(),
-                'value' => (float) $query->sum('value'),
+                'count' => (int) ($row?->deals_count ?? 0),
+                'value' => (float) ($row?->deals_value ?? 0),
             ];
         });
 

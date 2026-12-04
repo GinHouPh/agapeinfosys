@@ -42,6 +42,16 @@ class CollectionController extends Controller
             'route_pattern' => ['nullable', 'string', 'max:200'],
         ]);
 
+        $reserved = [
+            'services', 'portfolio', 'blog', 'forms', 'shop', 'pages', 'admin',
+            'dashboard', 'locale', 'search', 'contact', 'about', 'projects',
+            'requirements', 'srs', 'login', 'register',
+        ];
+
+        if (in_array(Str::slug($attributes['name']), $reserved, true)) {
+            return back()->withInput()->withErrors(['name' => 'That collection name uses a reserved URL prefix.']);
+        }
+
         $type = CollectionType::query()->create($attributes + [
             'created_by' => $request->user()?->getKey(),
         ]);
@@ -185,9 +195,18 @@ class CollectionController extends Controller
             'title' => ['required', 'string', 'max:190'],
         ]);
 
+        $baseSlug = Str::slug($validated['title']) ?: 'record';
+        $slug = $baseSlug;
+        $suffix = 2;
+
+        while ($type->records()->where('slug', $slug)->exists()) {
+            $slug = "{$baseSlug}-{$suffix}";
+            $suffix++;
+        }
+
         $type->records()->create([
             'title' => $validated['title'],
-            'slug' => Str::slug($validated['title']),
+            'slug' => $slug,
             'data' => $collections->sanitise($type, $validated['data'] ?? []),
             'is_published' => $request->boolean('is_published'),
         ]);

@@ -9,6 +9,7 @@ use App\Services\Payments\CheckoutPayload;
 use App\Services\Payments\CheckoutService;
 use App\Services\Payments\Exceptions\GatewayException;
 use App\Services\Payments\GatewayManager;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -57,6 +58,7 @@ class CheckoutController extends Controller
             'phone' => ['nullable', 'string', 'max:30'],
             'subscriber_key' => ['nullable', 'string', 'max:190'],
             'gateway' => ['nullable', 'string', 'max:40'],
+            'return_url' => ['nullable', 'url', 'max:500'],
         ]);
 
         try {
@@ -68,21 +70,25 @@ class CheckoutController extends Controller
                     'email' => $validated['email'] ?? null,
                     'phone' => $validated['phone'] ?? null,
                     'subscriber_key' => $validated['subscriber_key'] ?? null,
-                    'return_url' => $request->input('return_url'),
+                    'return_url' => $validated['return_url'] ?? null,
                 ],
                 $validated['gateway'] ?? null,
             );
-        } catch (GatewayException $exception) {
+        } catch (GatewayException|ModelNotFoundException $exception) {
+            $message = $exception instanceof ModelNotFoundException
+                ? 'The selected product or plan is not available.'
+                : $exception->getMessage();
+
             if ($request->wantsJson()) {
                 return response()->json([
                     'success' => false,
-                    'message' => $exception->getMessage(),
+                    'message' => $message,
                 ], 422);
             }
 
             return back()
                 ->withInput()
-                ->withErrors(['plan' => $exception->getMessage()]);
+                ->withErrors(['plan' => $message]);
         }
 
         if ($request->wantsJson()) {
@@ -94,6 +100,7 @@ class CheckoutController extends Controller
                 'amount' => $order->amount,
                 'currency' => $order->currency,
                 'payment_session_id' => $payload['payment_session_id'] ?? null,
+                'subscription_session_id' => $payload['subscription_session_id'] ?? null,
                 'environment' => ($payload['mode'] ?? 'sandbox') === 'production' ? 'PRODUCTION' : 'SANDBOX',
                 'session' => $payload,
             ]);
@@ -131,6 +138,16 @@ class CheckoutController extends Controller
 
         $payload = CheckoutPayload::resolve($order, $driver, session('checkout_session'));
         $form = session('checkout_form');
+
+        if (! is_array($form) && $driver !== null && $driver->driver === 'payu') {
+            $session = app(GatewayManager::class)->make($driver)->createCheckout($order);
+            if ($session->hasForm()) {
+                $form = [
+                    'url' => $session->redirectUrl,
+                    'fields' => $session->formFields,
+                ];
+            }
+        }
 
         return view('checkout.pay', [
             'order' => $order,

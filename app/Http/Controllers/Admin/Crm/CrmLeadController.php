@@ -185,6 +185,10 @@ class CrmLeadController extends Controller
                 $contact = CrmContact::query()->where('email', $lead->email)->first();
             }
 
+            if ($contact && $contact->company_id === null && $company !== null) {
+                $contact->update(['company_id' => $company->id]);
+            }
+
             if (! $contact) {
                 $contact = CrmContact::query()->create([
                     'company_id' => $company?->id,

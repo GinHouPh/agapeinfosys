@@ -61,7 +61,7 @@ class PayUDriver implements PaymentGatewayDriver
 
         $hashString = implode('|', [
             $key, $txnid, $amount, $productinfo, $firstname, $email,
-            $udf1, $udf2, '', '', '', $salt,
+            $udf1, $udf2, '', '', '', '', '', '', '', '', $salt,
         ]);
 
         $fields = [
@@ -106,6 +106,13 @@ class PayUDriver implements PaymentGatewayDriver
 
         if (! hash_equals($expected, (string) $request->input('hash'))) {
             throw new WebhookVerificationException('The PayU signature could not be verified.');
+        }
+
+        $expectedAmount = number_format($payable->paymentAmount() / 100, 2, '.', '');
+        $receivedAmount = number_format((float) $request->input('amount', 0), 2, '.', '');
+
+        if ($expectedAmount !== $receivedAmount) {
+            throw new WebhookVerificationException('The PayU callback amount does not match the order.');
         }
 
         $status = (string) $request->input('status', '');
@@ -162,6 +169,23 @@ class PayUDriver implements PaymentGatewayDriver
             return null;
         }
 
+        $txnDetails = $response->json('transaction_details.'.$payable->paymentReference());
+
+        if (is_array($txnDetails)) {
+            $txnStatus = strtolower((string) ($txnDetails['status'] ?? ''));
+            $txnAmount = $txnDetails['amt'] ?? $txnDetails['transaction_amount'] ?? null;
+
+            if ($txnAmount !== null) {
+                $expectedAmount = number_format($payable->paymentAmount() / 100, 2, '.', '');
+                $actualAmount = number_format((float) $txnAmount, 2, '.', '');
+                if ($expectedAmount !== $actualAmount) {
+                    return false;
+                }
+            }
+
+            return in_array($txnStatus, ['success', 'partial', 'capture'], true);
+        }
+
         $status = (string) $response->json('status', $response->json('msg', ''));
 
         if ($status === '') {
@@ -177,13 +201,17 @@ class PayUDriver implements PaymentGatewayDriver
     }
 
     /**
-     * PayU's return hash: sha512(salt|status||udf5|udf4|udf3|udf2|udf1|email|firstname|productinfo|amount|txnid|key).
+     * PayU's return hash: sha512(salt|status||||||udf5|udf4|udf3|udf2|udf1|email|firstname|productinfo|amount|txnid|key).
      */
     private function expectedReturnHash(Request $request, string $salt): string
     {
         $parts = [
             $salt,
             (string) $request->input('status', ''),
+            '',
+            '',
+            '',
+            '',
             '',
             (string) $request->input('udf5', ''),
             (string) $request->input('udf4', ''),

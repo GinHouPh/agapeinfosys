@@ -97,7 +97,7 @@ class Cart
             ->get()
             ->keyBy('id');
 
-        return collect($items)
+        $valid = collect($items)
             ->map(function (array $item) use ($products, $plans): ?array {
                 $product = $products->get((int) $item['product_id']);
                 $plan = $plans->get((int) $item['plan_id']);
@@ -115,6 +115,18 @@ class Cart
             })
             ->filter()
             ->values();
+
+        if ($valid->count() !== count($items)) {
+            session()->put(
+                self::SESSION_KEY,
+                $valid->map(fn (array $line): array => [
+                    'product_id' => $line['product']->getKey(),
+                    'plan_id' => $line['plan']->getKey(),
+                ])->all(),
+            );
+        }
+
+        return $valid;
     }
 
     /**

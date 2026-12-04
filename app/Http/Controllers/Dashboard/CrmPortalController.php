@@ -53,6 +53,10 @@ class CrmPortalController extends Controller
     {
         $this->authorizeScope($quotation->contact_id, $quotation->company_id);
 
+        if (! in_array($quotation->status, [CrmQuotationStatus::Sent, CrmQuotationStatus::Viewed], true)) {
+            return back()->withErrors(['decision' => 'This quotation can no longer be modified.']);
+        }
+
         $validated = $request->validate([
             'decision' => ['required', 'in:accepted,rejected'],
         ]);
@@ -195,8 +199,12 @@ class CrmPortalController extends Controller
     {
         $user = auth()->user();
         $contacts = CrmContact::query()
-            ->where('user_id', $user->id)
-            ->orWhere('email', $user->email)
+            ->where(function ($query) use ($user): void {
+                $query->where('user_id', $user->id);
+                if ($user->hasVerifiedEmail()) {
+                    $query->orWhere('email', $user->email);
+                }
+            })
             ->get(['id', 'company_id']);
 
         return [
@@ -210,8 +218,12 @@ class CrmPortalController extends Controller
         $user = auth()->user();
 
         return CrmContact::query()
-            ->where('user_id', $user->id)
-            ->orWhere('email', $user->email)
+            ->where(function ($query) use ($user): void {
+                $query->where('user_id', $user->id);
+                if ($user->hasVerifiedEmail()) {
+                    $query->orWhere('email', $user->email);
+                }
+            })
             ->first();
     }
 

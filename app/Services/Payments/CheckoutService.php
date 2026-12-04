@@ -175,7 +175,7 @@ class CheckoutService
 
         $subscription = $order->subscription()->first();
 
-        if ($subscription === null) {
+        if ($subscription === null || $subscription->status === SubscriptionStatus::Cancelled) {
             return;
         }
 
@@ -208,26 +208,55 @@ class CheckoutService
         $plan = $order->plan()->lockForUpdate()->firstOrFail();
         $entitlementDays = $plan->entitlementDays();
 
-        return Subscription::updateOrCreate(
-            [
-                'product_id' => $order->product_id,
-                'subscriber_key' => $order->subscriber_key,
-            ],
-            [
+        $existing = Subscription::query()
+            ->where('product_id', $order->product_id)
+            ->where('subscriber_key', $order->subscriber_key)
+            ->lockForUpdate()
+            ->first();
+
+        if ($existing !== null) {
+            $sameOwner = strcasecmp((string) $existing->email, (string) $order->email) === 0;
+            $newEndsAt = $entitlementDays === null
+                ? null
+                : $order->paid_at->copy()->addDays($entitlementDays);
+
+            // Preserve lifetime access (ends_at === null) if already granted,
+            // and never transfer dashboard ownership to a different email.
+            $endsAt = $existing->ends_at === null ? null : $newEndsAt;
+
+            $existing->forceFill([
                 'plan_id' => $plan->getKey(),
                 'last_order_id' => $order->getKey(),
-                'name' => $order->name,
-                'email' => $order->email,
+                'name' => $sameOwner ? $order->name : $existing->name,
+                'email' => $sameOwner ? $order->email : $existing->email,
                 'status' => SubscriptionStatus::Active,
-                'starts_at' => $order->paid_at,
-                'ends_at' => $entitlementDays === null
-                    ? null
-                    : $order->paid_at->copy()->addDays($entitlementDays),
+                'starts_at' => $existing->starts_at ?? $order->paid_at,
+                'ends_at' => $endsAt,
                 'renews_at' => $plan->isRecurring() && $entitlementDays !== null
                     ? $order->paid_at->copy()->addDays($entitlementDays)
                     : null,
                 'cancelled_at' => null,
-            ]
-        );
+            ])->save();
+
+            return $existing;
+        }
+
+        return Subscription::create([
+            'product_id' => $order->product_id,
+            'subscriber_key' => $order->subscriber_key,
+            'plan_id' => $plan->getKey(),
+            'last_order_id' => $order->getKey(),
+            'name' => $order->name,
+            'email' => $order->email,
+            'status' => SubscriptionStatus::Active,
+            'starts_at' => $order->paid_at,
+            'ends_at' => $entitlementDays === null
+                ? null
+                : $order->paid_at->copy()->addDays($entitlementDays),
+            'renews_at' => $plan->isRecurring() && $entitlementDays !== null
+                ? $order->paid_at->copy()->addDays($entitlementDays)
+                : null,
+            'cancelled_at' => null,
+        ]);
     }
 }

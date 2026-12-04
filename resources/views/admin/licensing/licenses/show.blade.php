@@ -31,8 +31,7 @@
             <form action="{{ route('admin.licensing.licenses.status', $license) }}" method="POST" class="inline">
                 @csrf
                 @if ($license->status !== 'active')
-                    <input type="hidden" name="status" value="active">
-                    <button type="submit" class="tag !border-emerald-500/40 !bg-emerald-500/10 !text-emerald-400 hover:!border-emerald-500">
+                    <button type="submit" name="status" value="active" class="tag !border-emerald-500/40 !bg-emerald-500/10 !text-emerald-400 hover:!border-emerald-500">
                         Activate License
                     </button>
                 @endif

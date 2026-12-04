@@ -23,11 +23,13 @@ class LicenseController extends Controller
     {
         $user = $request->user();
 
-        $licenses = License::query()
-            ->where('buyer_email', $user->email)
-            ->with(['product.latestRelease', 'activeBindings'])
-            ->orderByDesc('id')
-            ->get();
+        $licenses = $user->hasVerifiedEmail()
+            ? License::query()
+                ->where('buyer_email', $user->email)
+                ->with(['product.latestRelease', 'activeBindings'])
+                ->orderByDesc('id')
+                ->get()
+            : collect();
 
         return view('dashboard.licenses.index', [
             'licenses' => $licenses,
@@ -41,7 +43,9 @@ class LicenseController extends Controller
      */
     public function unbindDomain(Request $request, License $license, DomainBinding $domainBinding): RedirectResponse
     {
-        if ($license->buyer_email !== $request->user()->email || $domainBinding->license_id !== $license->id) {
+        $user = $request->user();
+
+        if (! $user->hasVerifiedEmail() || strcasecmp((string) $license->buyer_email, (string) $user->email) !== 0 || $domainBinding->license_id !== $license->id) {
             abort(403, 'Unauthorized access to this license.');
         }
 
@@ -66,7 +70,9 @@ class LicenseController extends Controller
      */
     public function downloadRelease(Request $request, License $license): BinaryFileResponse|RedirectResponse
     {
-        if ($license->buyer_email !== $request->user()->email) {
+        $user = $request->user();
+
+        if (! $user->hasVerifiedEmail() || strcasecmp((string) $license->buyer_email, (string) $user->email) !== 0) {
             abort(403);
         }
 
