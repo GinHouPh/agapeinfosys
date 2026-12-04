@@ -241,8 +241,6 @@ const initAdminNavigation = () => {
         return;
     }
 
-    const sidebarCategoryTitle = root.querySelector('[data-admin-sidebar-category]');
-    const categoryPanels = Array.from(root.querySelectorAll('[data-admin-category-panel]'));
     const subsidebar = root.querySelector('[data-admin-subsidebar]');
     const subsidebarTitle = root.querySelector('[data-admin-subsidebar-title]');
     const subsidebarClose = root.querySelector('[data-admin-subsidebar-close]');
@@ -252,8 +250,8 @@ const initAdminNavigation = () => {
 
     const bottomNav = document.querySelector('[data-admin-bottom-nav]');
     const bottomTrigger = bottomNav?.querySelector('[data-admin-bottom-trigger]');
-    const bottomItems = bottomNav ? Array.from(bottomNav.querySelectorAll('[data-admin-bottom-item]')) : [];
 
+    const BOTTOM_NAV_STORAGE_KEY = 'admin-bottom-nav-expanded';
     let activeSubmenu = root.dataset.activeSubmenu || '';
 
     const setBottomExpanded = (expanded) => {
@@ -264,6 +262,13 @@ const initAdminNavigation = () => {
         bottomNav.setAttribute('data-expanded', expanded ? 'true' : 'false');
         bottomTrigger.setAttribute('aria-expanded', String(expanded));
         bottomTrigger.setAttribute('aria-label', expanded ? 'Close category navigation' : 'Open category navigation');
+
+        try {
+            localStorage.setItem(BOTTOM_NAV_STORAGE_KEY, expanded ? '1' : '0');
+        } catch (error) {
+            // Storage can be unavailable (private mode); the state
+            // still applies for this page view.
+        }
     };
 
     const setMobileSidebarOpen = (open) => {
@@ -278,46 +283,6 @@ const initAdminNavigation = () => {
     const setSubsidebarOpen = (open) => {
         if (subsidebar) {
             subsidebar.setAttribute('data-open', open ? 'true' : 'false');
-        }
-    };
-
-    const selectCategory = (key, { openMobileDrawer = false } = {}) => {
-        if (!key) {
-            return;
-        }
-
-        root.dataset.activeCategory = key;
-
-        categoryPanels.forEach((panel) => {
-            panel.hidden = panel.dataset.adminCategoryPanel !== key;
-        });
-
-        bottomItems.forEach((item) => {
-            const isMatch = item.dataset.adminBottomItem === key;
-            item.classList.toggle('is-active', isMatch);
-
-            if (isMatch && sidebarCategoryTitle) {
-                const label = item.querySelector('.admin-bottom-nav__label')?.textContent?.trim();
-                if (label) {
-                    sidebarCategoryTitle.textContent = label;
-                }
-            }
-        });
-
-        // Close any open submenu from a different category.
-        if (activeSubmenu) {
-            const activePanel = root.querySelector(`[data-admin-category-panel="${key}"]`);
-            const belongsToCategory = activePanel?.querySelector(`[data-admin-submenu-trigger="${activeSubmenu}"]`);
-            if (!belongsToCategory) {
-                setSubsidebarOpen(false);
-                submenuTriggers.forEach((trigger) => trigger.setAttribute('aria-expanded', 'false'));
-                activeSubmenu = '';
-                root.dataset.activeSubmenu = '';
-            }
-        }
-
-        if (openMobileDrawer) {
-            setMobileSidebarOpen(true);
         }
     };
 
@@ -373,17 +338,18 @@ const initAdminNavigation = () => {
     });
 
     if (bottomNav && bottomTrigger) {
+        try {
+            if (localStorage.getItem(BOTTOM_NAV_STORAGE_KEY) === '1') {
+                setBottomExpanded(true);
+            }
+        } catch (error) {
+            // Ignore storage read errors in private mode.
+        }
+
         bottomTrigger.addEventListener('click', (event) => {
             event.stopPropagation();
             const isExpanded = bottomNav.getAttribute('data-expanded') === 'true';
             setBottomExpanded(!isExpanded);
-        });
-
-        bottomItems.forEach((item) => {
-            item.addEventListener('click', () => {
-                const key = item.dataset.adminBottomItem;
-                selectCategory(key, { openMobileDrawer: window.innerWidth < 1024 });
-            });
         });
     }
 

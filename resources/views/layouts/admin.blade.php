@@ -206,10 +206,21 @@
                 $activeCategory = $key;
             }
 
+            $defaultRoute = $visibleItems[0]['route'];
+            if ($key === 'settings') {
+                foreach ($visibleItems as $visibleItem) {
+                    if ($visibleItem['route'] === 'admin.business.edit') {
+                        $defaultRoute = 'admin.business.edit';
+                        break;
+                    }
+                }
+            }
+
             $adminCategories[$key] = [
                 'label' => $category['label'],
                 'icon' => $category['icon'],
                 'items' => $visibleItems,
+                'default_route' => $defaultRoute,
                 'is_active' => $isCategoryActive,
             ];
         }
@@ -408,15 +419,15 @@
 
         <nav class="admin-bottom-nav__menu" data-admin-bottom-menu aria-label="Main categories">
             @foreach ($adminCategories as $key => $category)
-                <button
-                    type="button"
+                <a
+                    href="{{ route($category['default_route']) }}"
                     data-admin-bottom-item="{{ $key }}"
                     @class(['admin-bottom-nav__item', 'is-active' => $key === $activeCategory])
                     title="{{ $category['label'] }}"
                 >
                     <x-admin-icon :name="$category['icon']" />
                     <span class="admin-bottom-nav__label">{{ $category['label'] }}</span>
-                </button>
+                </a>
             @endforeach
         </nav>
     </div>
