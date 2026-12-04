@@ -15,8 +15,12 @@ use App\Models\User;
 
 class CrmAutomationService
 {
+    public function __construct(private readonly CrmAssignmentService $assignment) {}
+
     public function handleLeadCreated(CrmLead $lead): void
     {
+        $this->assignment->assignIfApplicable($lead, 'lead');
+
         $rule = CrmAutomationRule::query()
             ->where('trigger_event', 'lead.created')
             ->where('is_active', true)
@@ -103,6 +107,8 @@ class CrmAutomationService
 
     public function handleTicketCreated(CrmTicket $ticket): void
     {
+        $this->assignment->assignIfApplicable($ticket, 'ticket');
+
         $rule = CrmAutomationRule::query()
             ->where('trigger_event', 'ticket.created')
             ->where('is_active', true)

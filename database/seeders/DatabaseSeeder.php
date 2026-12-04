@@ -30,6 +30,8 @@ class DatabaseSeeder extends Seeder
             DesignThemeSeeder::class,
             TemplateSeeder::class,
             CrmSeeder::class,
+            HelpDeskSeeder::class,
+            ErpSeeder::class,
         ]);
     }
 }

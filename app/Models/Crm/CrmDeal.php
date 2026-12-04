@@ -6,6 +6,8 @@ use App\Enums\Crm\CrmDealStage;
 use App\Enums\Crm\CrmDealStatus;
 use App\Enums\Crm\CrmPriority;
 use App\Models\Crm\Concerns\GeneratesCrmCode;
+use App\Models\Crm\Concerns\HasCrmNotes;
+use App\Models\Crm\Concerns\TracksCrmStatusAndSla;
 use App\Models\Service;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,7 +19,17 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CrmDeal extends Model
 {
-    use GeneratesCrmCode, HasFactory, SoftDeletes;
+    use GeneratesCrmCode, HasCrmNotes, HasFactory, SoftDeletes, TracksCrmStatusAndSla;
+
+    protected function trackedStatusField(): string
+    {
+        return 'stage';
+    }
+
+    protected function slaTargetType(): ?string
+    {
+        return 'deal';
+    }
 
     protected string $crmCodeColumn = 'deal_code';
 
@@ -55,6 +67,9 @@ class CrmDeal extends Model
             'probability' => 'integer',
             'expected_close_date' => 'date',
             'closed_at' => 'datetime',
+            'first_response_due_at' => 'datetime',
+            'first_responded_at' => 'datetime',
+            'status_changed_at' => 'datetime',
         ];
     }
 

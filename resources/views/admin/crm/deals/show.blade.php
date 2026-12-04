@@ -70,6 +70,8 @@
                     <p class="text-sm text-muted">No projects yet. Marking this deal Won can auto-create a project.</p>
                 @endforelse
             </section>
+
+            @include('admin.crm.partials.notes-and-sla', ['subject' => $deal, 'kind' => 'deal', 'showStatusHistory' => true])
         </div>
     </div>
 @endsection

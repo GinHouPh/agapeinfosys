@@ -60,6 +60,7 @@ class CrmDealController extends Controller
             'summary' => $summary,
             'stages' => CrmDealStage::cases(),
             'statuses' => CrmDealStatus::cases(),
+            'users' => User::query()->orderBy('name')->get(['id', 'name']),
             'search' => $search,
             'stage' => $stage,
             'status' => $status,
@@ -119,7 +120,7 @@ class CrmDealController extends Controller
 
     public function show(CrmDeal $deal): View
     {
-        $deal->load(['company', 'contact', 'lead', 'service', 'campaign', 'owner', 'quotations', 'proposals', 'contracts', 'projects', 'activities.assignee', 'communications.sender']);
+        $deal->load(['company', 'contact', 'lead', 'service', 'campaign', 'owner', 'quotations', 'proposals', 'contracts', 'projects', 'activities.assignee', 'communications.sender', 'crmNotes.creator', 'statusLogs.changer']);
 
         return view('admin.crm.deals.show', [
             'deal' => $deal,
@@ -197,6 +198,35 @@ class CrmDealController extends Controller
         return redirect()
             ->route('admin.crm.deals.index')
             ->with('status', 'Deal archived.');
+    }
+
+    public function bulk(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:crm_deals,id'],
+            'action' => ['required', 'in:assign,stage,delete'],
+            'owner_id' => ['nullable', 'exists:users,id'],
+            'stage' => ['nullable', Rule::enum(CrmDealStage::class)],
+        ]);
+
+        $query = CrmDeal::query()->whereIn('id', $validated['ids']);
+
+        if ($validated['action'] === 'assign') {
+            $query->update(['owner_id' => $validated['owner_id'] ?? null]);
+        } elseif ($validated['action'] === 'stage' && ! empty($validated['stage'])) {
+            $newStage = CrmDealStage::from($validated['stage']);
+            foreach ($query->get() as $deal) {
+                $deal->update([
+                    'stage' => $newStage,
+                    'probability' => $newStage->defaultProbability(),
+                ]);
+            }
+        } elseif ($validated['action'] === 'delete') {
+            $query->delete();
+        }
+
+        return back()->with('status', 'Bulk action applied to '.count($validated['ids']).' deals.');
     }
 
     /**

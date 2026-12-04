@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Crm\CrmAutomationRule;
 use App\Models\Crm\CrmEmailTemplate;
+use App\Models\Crm\CrmSlaPolicy;
 use Illuminate\Database\Seeder;
 
 class CrmSeeder extends Seeder
@@ -79,6 +80,20 @@ class CrmSeeder extends Seeder
             CrmAutomationRule::query()->updateOrCreate(
                 ['trigger_event' => $rule['trigger_event']],
                 $rule,
+            );
+        }
+
+        $slas = [
+            ['name' => 'Lead High Priority Response', 'target_type' => 'lead', 'priority' => 'high', 'first_response_minutes' => 120, 'resolution_minutes' => 1440],
+            ['name' => 'Lead Standard Response', 'target_type' => 'lead', 'priority' => 'medium', 'first_response_minutes' => 480, 'resolution_minutes' => 2880],
+            ['name' => 'Support Urgent SLA', 'target_type' => 'ticket', 'priority' => 'urgent', 'first_response_minutes' => 30, 'resolution_minutes' => 240],
+            ['name' => 'Support Standard SLA', 'target_type' => 'ticket', 'priority' => 'medium', 'first_response_minutes' => 240, 'resolution_minutes' => 1440],
+        ];
+
+        foreach ($slas as $sla) {
+            CrmSlaPolicy::query()->updateOrCreate(
+                ['name' => $sla['name']],
+                $sla,
             );
         }
     }

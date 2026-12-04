@@ -11,14 +11,22 @@ use App\Models\Crm\CrmInvoice;
 use App\Models\Crm\CrmProject;
 use App\Models\Crm\CrmQuotation;
 use App\Models\Crm\CrmTicket;
+use App\Models\HelpDesk\HdSetting;
+use App\Models\HelpDesk\HdTicketTemplate;
 use App\Services\Crm\CrmAutomationService;
+use App\Services\HelpDesk\HdSlaService;
+use App\Services\HelpDesk\HdTicketService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class CrmPortalController extends Controller
 {
-    public function __construct(private readonly CrmAutomationService $automation) {}
+    public function __construct(
+        private readonly CrmAutomationService $automation,
+        private readonly HdTicketService $helpdeskTickets,
+        private readonly HdSlaService $sla,
+    ) {}
 
     public function quotations(): View
     {
@@ -111,7 +119,7 @@ class CrmPortalController extends Controller
         [$contactIds, $companyIds] = $this->clientScopeIds();
 
         $tickets = CrmTicket::query()
-            ->with(['project', 'assignee'])
+            ->with(['project', 'assignee', 'team', 'slaPolicy'])
             ->where(function ($q) use ($contactIds, $companyIds): void {
                 $q->where('user_id', auth()->id())
                     ->orWhereIn('contact_id', $contactIds)
@@ -120,7 +128,22 @@ class CrmPortalController extends Controller
             ->latest('id')
             ->paginate(15);
 
-        return view('dashboard.crm.tickets', compact('tickets'));
+        $templates = HdTicketTemplate::query()
+            ->with('fields')
+            ->where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('name')
+            ->get();
+
+        $outsideHours = (bool) HdSetting::getValue('enable_outside_hours_banner', true)
+            && $this->sla->isOutsideWorkingHours();
+
+        return view('dashboard.crm.tickets', [
+            'tickets' => $tickets,
+            'templates' => $templates,
+            'outsideHours' => $outsideHours,
+            'outsideHoursMessage' => (string) HdSetting::getValue('outside_working_hours_message', ''),
+        ]);
     }
 
     public function storeTicket(Request $request): RedirectResponse
@@ -130,20 +153,28 @@ class CrmPortalController extends Controller
             'category' => ['required', 'string', 'max:60'],
             'priority' => ['required', 'in:low,medium,high,urgent'],
             'description' => ['required', 'string'],
+            'template_id' => ['nullable', 'exists:hd_ticket_templates,id'],
+            'custom_fields' => ['nullable', 'array'],
         ]);
 
         $contact = $this->primaryContact();
+        $template = ! empty($validated['template_id'])
+            ? HdTicketTemplate::query()->find($validated['template_id'])
+            : null;
 
-        $ticket = CrmTicket::query()->create([
+        $ticket = $this->helpdeskTickets->createTicket([
             'subject' => $validated['subject'],
             'category' => $validated['category'],
             'priority' => CrmPriority::from($validated['priority']),
             'status' => CrmTicketStatus::New,
             'description' => $validated['description'],
+            'template_id' => $template?->id,
+            'ticket_type_id' => $template?->ticket_type_id,
+            'custom_fields' => $validated['custom_fields'] ?? null,
             'user_id' => auth()->id(),
             'contact_id' => $contact?->id,
             'company_id' => $contact?->company_id,
-        ]);
+        ], $request->user());
 
         $this->automation->handleTicketCreated($ticket);
 
@@ -164,10 +195,18 @@ class CrmPortalController extends Controller
         $ticket->load([
             'project',
             'assignee',
+            'team',
+            'slaPolicy',
+            'template.fields',
+            'statusLogs',
             'replies' => fn ($q) => $q->where('is_internal', false)->with('user'),
         ]);
 
-        return view('dashboard.crm.ticket-show', compact('ticket'));
+        return view('dashboard.crm.ticket-show', [
+            'ticket' => $ticket,
+            'isFeedbackMandatory' => (bool) HdSetting::getValue('is_feedback_mandatory', false),
+            'hasAgentReplied' => $ticket->first_responded_at !== null,
+        ]);
     }
 
     public function replyTicket(Request $request, CrmTicket $ticket): RedirectResponse
@@ -183,13 +222,40 @@ class CrmPortalController extends Controller
             'body' => ['required', 'string'],
         ]);
 
-        $ticket->replies()->create([
-            'user_id' => auth()->id(),
-            'body' => $validated['body'],
-            'is_internal' => false,
-        ]);
+        $this->helpdeskTickets->postReply($ticket, $request->user(), $validated['body'], false, [], false);
 
         return back()->with('status', 'Reply sent.');
+    }
+
+    public function closeTicket(Request $request, CrmTicket $ticket): RedirectResponse
+    {
+        [$contactIds, $companyIds] = $this->clientScopeIds();
+        $allowed = $ticket->user_id === auth()->id()
+            || in_array($ticket->contact_id, $contactIds, true)
+            || in_array($ticket->company_id, $companyIds, true);
+
+        abort_unless($allowed, 403);
+
+        $isMandatory = (bool) HdSetting::getValue('is_feedback_mandatory', false) && $ticket->first_responded_at !== null;
+
+        $validated = $request->validate([
+            'rating' => [$isMandatory ? 'required' : 'nullable', 'integer', 'min:1', 'max:5'],
+            'option' => ['nullable', 'string', 'max:60'],
+            'comment' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        if (! empty($validated['rating'])) {
+            $this->helpdeskTickets->submitFeedback(
+                $ticket,
+                (int) $validated['rating'],
+                $validated['option'] ?? null,
+                $validated['comment'] ?? null,
+            );
+        }
+
+        $this->helpdeskTickets->changeStatus($ticket, CrmTicketStatus::Closed);
+
+        return back()->with('status', 'Ticket closed.');
     }
 
     /**

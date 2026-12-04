@@ -35,16 +35,42 @@
         </form>
 
         <div class="flex gap-2">
+            <a href="{{ route('admin.crm.import.index') }}" class="tag hover:border-accent hover:text-accent">Import CSV</a>
             <a href="{{ route('admin.crm.leads.export') }}" class="tag hover:border-accent hover:text-accent">Export CSV</a>
             <a href="{{ route('admin.crm.leads.create') }}" class="tag border-accent text-accent">+ Add Lead</a>
         </div>
     </div>
+
+    <form id="leads-bulk-form" method="POST" action="{{ route('admin.crm.leads.bulk') }}">
+        @csrf
+        <div class="mb-4 flex flex-wrap items-center gap-2 rounded border border-line bg-surface p-3 text-xs">
+            <span class="text-muted uppercase">Bulk Action:</span>
+            <select name="action" class="input !w-auto !py-1.5 text-xs">
+                <option value="assign">Assign Owner</option>
+                <option value="status">Change Status</option>
+                <option value="delete">Archive Selected</option>
+            </select>
+            <select name="assigned_to" class="input !w-auto !py-1.5 text-xs">
+                <option value="">Select user…</option>
+                @foreach ($users as $user)
+                    <option value="{{ $user->id }}">{{ $user->name }}</option>
+                @endforeach
+            </select>
+            <select name="status" class="input !w-auto !py-1.5 text-xs">
+                <option value="">Select status…</option>
+                @foreach ($statuses as $opt)
+                    <option value="{{ $opt->value }}">{{ $opt->label() }}</option>
+                @endforeach
+            </select>
+            <button type="submit" class="tag border-accent text-accent">Apply</button>
+        </div>
 
     <div class="admin-card !p-0">
         <div class="overflow-x-auto">
             <table class="admin-table">
                 <thead>
                     <tr>
+                        <th class="w-8"><input type="checkbox" onclick="document.querySelectorAll('.lead-check').forEach(c => c.checked = this.checked)"></th>
                         <th>Lead</th>
                         <th>Company</th>
                         <th>Service / Source</th>
@@ -57,6 +83,7 @@
                 <tbody>
                     @forelse ($leads as $lead)
                         <tr>
+                            <td><input type="checkbox" name="ids[]" value="{{ $lead->id }}" class="lead-check"></td>
                             <td>
                                 <a href="{{ route('admin.crm.leads.show', $lead) }}" class="text-white hover:text-accent">{{ $lead->full_name }}</a>
                                 <span class="block font-mono text-xs text-muted">{{ $lead->lead_code }} · {{ $lead->email ?: '—' }}</span>
@@ -74,12 +101,13 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="py-10 text-center text-muted">No leads found.</td></tr>
+                        <tr><td colspan="8" class="py-10 text-center text-muted">No leads found.</td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
     </div>
+    </form>
 
     {{ $leads->links('partials.pagination') }}
 @endsection

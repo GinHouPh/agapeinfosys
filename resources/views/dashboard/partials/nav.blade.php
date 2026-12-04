@@ -6,6 +6,7 @@
         ['label' => 'Subscriptions', 'route' => 'dashboard.subscriptions.index', 'active' => 'dashboard.subscriptions.*'],
         ['label' => 'Access', 'route' => 'dashboard.access.index', 'active' => 'dashboard.access.*'],
         ['label' => 'Projects', 'route' => 'dashboard.crm.projects.index', 'active' => 'dashboard.crm.projects.*'],
+        ['label' => 'Drive', 'route' => 'dashboard.drive.index', 'active' => 'dashboard.drive.*'],
         ['label' => 'Quotations', 'route' => 'dashboard.crm.quotations.index', 'active' => 'dashboard.crm.quotations.*'],
         ['label' => 'Invoices', 'route' => 'dashboard.crm.invoices.index', 'active' => 'dashboard.crm.invoices.*'],
         ['label' => 'Support', 'route' => 'dashboard.crm.tickets.index', 'active' => 'dashboard.crm.tickets.*'],

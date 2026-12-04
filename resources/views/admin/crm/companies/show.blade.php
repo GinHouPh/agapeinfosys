@@ -15,6 +15,14 @@
             <a href="{{ route('admin.crm.deals.create', ['company_id' => $company->id]) }}" class="tag">+ New Deal</a>
             <a href="{{ route('admin.crm.quotations.create', ['company_id' => $company->id]) }}" class="tag">+ Quotation</a>
             <a href="{{ route('admin.crm.invoices.create', ['company_id' => $company->id]) }}" class="tag">+ Invoice</a>
+            @if ($company->website)
+                <form action="{{ route('admin.crm.enrich') }}" method="POST">
+                    @csrf
+                    <input type="hidden" name="subject_kind" value="company">
+                    <input type="hidden" name="subject_id" value="{{ $company->id }}">
+                    <button type="submit" class="tag hover:border-accent hover:text-accent">Enrich from Website</button>
+                </form>
+            @endif
             <a href="{{ route('admin.crm.companies.edit', $company) }}" class="tag border-accent text-accent">Edit</a>
         </div>
     </div>
@@ -80,6 +88,8 @@
                     </div>
                 </div>
             </section>
+
+            @include('admin.crm.partials.notes-and-sla', ['subject' => $company, 'kind' => 'company'])
         </div>
     </div>
 @endsection

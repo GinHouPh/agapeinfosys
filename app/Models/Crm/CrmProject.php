@@ -5,6 +5,7 @@ namespace App\Models\Crm;
 use App\Enums\Crm\CrmPriority;
 use App\Enums\Crm\CrmProjectStatus;
 use App\Models\Crm\Concerns\GeneratesCrmCode;
+use App\Models\Crm\Concerns\HasCrmNotes;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CrmProject extends Model
 {
-    use GeneratesCrmCode, HasFactory, SoftDeletes;
+    use GeneratesCrmCode, HasCrmNotes, HasFactory, SoftDeletes;
 
     protected string $crmCodeColumn = 'project_code';
 

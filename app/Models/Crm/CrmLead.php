@@ -6,6 +6,8 @@ use App\Enums\Crm\CrmLeadStatus;
 use App\Enums\Crm\CrmPriority;
 use App\Models\ContactMessage;
 use App\Models\Crm\Concerns\GeneratesCrmCode;
+use App\Models\Crm\Concerns\HasCrmNotes;
+use App\Models\Crm\Concerns\TracksCrmStatusAndSla;
 use App\Models\FormSubmission;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,7 +18,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CrmLead extends Model
 {
-    use GeneratesCrmCode, HasFactory, SoftDeletes;
+    use GeneratesCrmCode, HasCrmNotes, HasFactory, SoftDeletes, TracksCrmStatusAndSla;
+
+    protected function slaTargetType(): ?string
+    {
+        return 'lead';
+    }
 
     protected string $crmCodeColumn = 'lead_code';
 
@@ -68,6 +75,9 @@ class CrmLead extends Model
             'score' => 'integer',
             'converted_at' => 'datetime',
             'last_contacted_at' => 'datetime',
+            'first_response_due_at' => 'datetime',
+            'first_responded_at' => 'datetime',
+            'status_changed_at' => 'datetime',
         ];
     }
 

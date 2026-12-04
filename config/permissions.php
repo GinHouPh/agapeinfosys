@@ -69,6 +69,30 @@ return [
             'crm.marketing.manage' => 'Manage marketing campaigns and workflow automation',
         ],
 
+        'HelpDesk' => [
+            'helpdesk.dashboard.view' => 'View HelpDesk analytics and reports',
+            'helpdesk.tickets.manage' => 'Manage HelpDesk tickets, replies, merge/split and teams',
+            'helpdesk.kb.manage' => 'Author and manage Knowledge Base categories and articles',
+            'helpdesk.settings.manage' => 'Manage HelpDesk SLAs, templates, saved replies and settings',
+        ],
+
+        'ERP' => [
+            'erp.dashboard.view' => 'View ERP overview and financial reports',
+            'erp.setup.manage' => 'Manage ERP companies, fiscal years, cost centers, UOMs and taxes',
+            'erp.accounting.manage' => 'Manage chart of accounts, journal entries and payments',
+            'erp.buying.manage' => 'Manage suppliers, purchase orders, receipts and purchase invoices',
+            'erp.selling.manage' => 'Manage customers, sales orders, delivery notes and sales invoices',
+            'erp.stock.manage' => 'Manage items, warehouses, stock entries and stock ledger',
+            'erp.manufacturing.manage' => 'Manage bills of materials and work orders',
+            'erp.assets.manage' => 'Manage fixed assets and depreciation',
+        ],
+
+        'Drive' => [
+            'drive.access' => 'Access Drive workspace, upload files and manage personal folders',
+            'drive.teams.manage' => 'Create and manage shared Drive teams and members',
+            'drive.quotas.manage' => 'Manage Drive storage quotas and inspect all team storage',
+        ],
+
         'Clients' => [
             'users.manage' => 'Manage client accounts',
             'roles.manage' => 'Manage roles and permissions',

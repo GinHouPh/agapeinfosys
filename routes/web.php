@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\CollectionController as AdminCollectionController;
 use App\Http\Controllers\Admin\Crm\CrmActivityController;
 use App\Http\Controllers\Admin\Crm\CrmAutomationController;
+use App\Http\Controllers\Admin\Crm\CrmBookingPageController;
 use App\Http\Controllers\Admin\Crm\CrmCalendarController;
 use App\Http\Controllers\Admin\Crm\CrmCampaignController;
 use App\Http\Controllers\Admin\Crm\CrmCommunicationController;
@@ -17,21 +18,46 @@ use App\Http\Controllers\Admin\Crm\CrmDashboardController;
 use App\Http\Controllers\Admin\Crm\CrmDealController;
 use App\Http\Controllers\Admin\Crm\CrmDocumentController;
 use App\Http\Controllers\Admin\Crm\CrmEmailTemplateController;
+use App\Http\Controllers\Admin\Crm\CrmEnrichmentController;
+use App\Http\Controllers\Admin\Crm\CrmImportController;
 use App\Http\Controllers\Admin\Crm\CrmInvoiceController;
 use App\Http\Controllers\Admin\Crm\CrmLeadController;
+use App\Http\Controllers\Admin\Crm\CrmNoteController;
 use App\Http\Controllers\Admin\Crm\CrmNotificationController;
 use App\Http\Controllers\Admin\Crm\CrmProjectController;
 use App\Http\Controllers\Admin\Crm\CrmProposalController;
 use App\Http\Controllers\Admin\Crm\CrmQuotationController;
 use App\Http\Controllers\Admin\Crm\CrmReportController;
+use App\Http\Controllers\Admin\Crm\CrmSearchController;
 use App\Http\Controllers\Admin\Crm\CrmTicketController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DesignController as AdminDesignController;
+use App\Http\Controllers\Admin\Drive\DriveController;
+use App\Http\Controllers\Admin\Drive\DriveCrmLinkController;
+use App\Http\Controllers\Admin\Drive\DriveDocumentController;
+use App\Http\Controllers\Admin\Drive\DriveItemController;
+use App\Http\Controllers\Admin\Drive\DriveShareController;
+use App\Http\Controllers\Admin\Drive\DriveTeamController;
+use App\Http\Controllers\Admin\Erp\ErpAccountController;
+use App\Http\Controllers\Admin\Erp\ErpAssetController;
+use App\Http\Controllers\Admin\Erp\ErpBuyingController;
+use App\Http\Controllers\Admin\Erp\ErpDashboardController;
+use App\Http\Controllers\Admin\Erp\ErpManufacturingController;
+use App\Http\Controllers\Admin\Erp\ErpSellingController;
+use App\Http\Controllers\Admin\Erp\ErpSetupController;
+use App\Http\Controllers\Admin\Erp\ErpStockController;
 use App\Http\Controllers\Admin\FeatureFlagController as AdminFeatureFlagController;
 use App\Http\Controllers\Admin\FormController as AdminFormController;
 use App\Http\Controllers\Admin\FormFieldController as AdminFormFieldController;
 use App\Http\Controllers\Admin\FormSubmissionController as AdminFormSubmissionController;
 use App\Http\Controllers\Admin\GatewayController as AdminGatewayController;
+use App\Http\Controllers\Admin\HelpDesk\HelpDeskDashboardController;
+use App\Http\Controllers\Admin\HelpDesk\HelpDeskKnowledgeBaseController;
+use App\Http\Controllers\Admin\HelpDesk\HelpDeskSavedReplyController;
+use App\Http\Controllers\Admin\HelpDesk\HelpDeskSettingsController;
+use App\Http\Controllers\Admin\HelpDesk\HelpDeskSlaController;
+use App\Http\Controllers\Admin\HelpDesk\HelpDeskTeamController;
+use App\Http\Controllers\Admin\HelpDesk\HelpDeskTicketController;
 use App\Http\Controllers\Admin\Licensing\AdminLicenseAuditLogController;
 use App\Http\Controllers\Admin\Licensing\AdminLicenseController;
 use App\Http\Controllers\Admin\Licensing\AdminSoftwareProductController;
@@ -69,17 +95,22 @@ use App\Http\Controllers\Auth\LoginController as ClientLoginController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisterController as ClientRegisterController;
+use App\Http\Controllers\BookingController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\CollectionController as PublicCollectionController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\Dashboard\CrmPortalController;
 use App\Http\Controllers\Dashboard\DashboardController as ClientDashboardController;
+use App\Http\Controllers\Dashboard\DrivePortalController;
 use App\Http\Controllers\Dashboard\EntitlementController as DashboardEntitlementController;
 use App\Http\Controllers\Dashboard\LicenseController;
 use App\Http\Controllers\Dashboard\OrderController as DashboardOrderController;
 use App\Http\Controllers\Dashboard\ProfileController as DashboardProfileController;
 use App\Http\Controllers\Dashboard\SubscriptionController as DashboardSubscriptionController;
+use App\Http\Controllers\DrivePublicShareController;
 use App\Http\Controllers\FormController;
+use App\Http\Controllers\HelpDesk\PublicFeedbackController;
+use App\Http\Controllers\HelpDesk\PublicKnowledgeBaseController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LocaleController as PublicLocaleController;
@@ -165,6 +196,15 @@ Route::get('/contact', [ContactController::class, 'create'])->name('contact.crea
 Route::post('/contact', [ContactController::class, 'store'])
     ->middleware('throttle:6,1')
     ->name('contact.store');
+
+/*
+| Public consultation booking pages (inspired by Frappe CRM).
+*/
+Route::get('/book/{bookingPage:slug}', [BookingController::class, 'show'])->name('booking.show');
+Route::get('/book/{bookingPage:slug}/slots', [BookingController::class, 'slots'])->name('booking.slots');
+Route::post('/book/{bookingPage:slug}', [BookingController::class, 'reserve'])
+    ->middleware('throttle:6,1')
+    ->name('booking.reserve');
 
 /*
 | Legal pages. Each one is editable in the page builder under its reserved
@@ -254,6 +294,18 @@ Route::prefix('dashboard')->middleware('auth')->group(function (): void {
         Route::post('/tickets', [CrmPortalController::class, 'storeTicket'])->name('tickets.store');
         Route::get('/tickets/{ticket}', [CrmPortalController::class, 'showTicket'])->name('tickets.show');
         Route::post('/tickets/{ticket}/reply', [CrmPortalController::class, 'replyTicket'])->name('tickets.reply');
+        Route::post('/tickets/{ticket}/close', [CrmPortalController::class, 'closeTicket'])->name('tickets.close');
+    });
+
+    /*
+    | Client Portal Drive — shared files, project deliverables & uploads
+    */
+    Route::prefix('drive')->name('dashboard.drive.')->group(function (): void {
+        Route::get('/', [DrivePortalController::class, 'index'])->name('index');
+        Route::get('/folders/{folder}', [DrivePortalController::class, 'index'])->name('folder');
+        Route::get('/items/{item}/download', [DrivePortalController::class, 'download'])->name('download');
+        Route::post('/folders/{folder}/upload', [DrivePortalController::class, 'upload'])->name('upload');
+        Route::post('/items/{item}/comments', [DrivePortalController::class, 'comment'])->name('comment');
     });
 });
 
@@ -513,6 +565,9 @@ Route::prefix('admin')->group(function (): void {
             Route::get('leads/export', [CrmLeadController::class, 'export'])
                 ->middleware('can:crm.leads.manage')
                 ->name('leads.export');
+            Route::post('leads/bulk', [CrmLeadController::class, 'bulk'])
+                ->middleware('can:crm.leads.manage')
+                ->name('leads.bulk');
             Route::post('leads/{lead}/convert', [CrmLeadController::class, 'convert'])
                 ->middleware('can:crm.leads.manage')
                 ->name('leads.convert');
@@ -527,6 +582,9 @@ Route::prefix('admin')->group(function (): void {
             Route::get('deals/pipeline', [CrmDealController::class, 'pipeline'])
                 ->middleware('can:crm.deals.manage')
                 ->name('deals.pipeline');
+            Route::post('deals/bulk', [CrmDealController::class, 'bulk'])
+                ->middleware('can:crm.deals.manage')
+                ->name('deals.bulk');
             Route::patch('deals/{deal}/stage', [CrmDealController::class, 'updateStage'])
                 ->middleware('can:crm.deals.manage')
                 ->name('deals.stage');
@@ -632,6 +690,48 @@ Route::prefix('admin')->group(function (): void {
             Route::post('automation/{rule}/toggle', [CrmAutomationController::class, 'toggle'])
                 ->middleware('can:crm.marketing.manage')
                 ->name('automation.toggle');
+            Route::post('automation/assignment-rules', [CrmAutomationController::class, 'storeAssignmentRule'])
+                ->middleware('can:crm.marketing.manage')
+                ->name('automation.assignment.store');
+            Route::post('automation/assignment-rules/{assignmentRule}/toggle', [CrmAutomationController::class, 'toggleAssignmentRule'])
+                ->middleware('can:crm.marketing.manage')
+                ->name('automation.assignment.toggle');
+            Route::post('automation/sla-policies', [CrmAutomationController::class, 'storeSlaPolicy'])
+                ->middleware('can:crm.marketing.manage')
+                ->name('automation.sla.store');
+
+            Route::get('search', [CrmSearchController::class, 'index'])
+                ->name('search');
+            Route::post('enrich', [CrmEnrichmentController::class, 'enrich'])
+                ->middleware('can:crm.leads.manage')
+                ->name('enrich');
+
+            Route::post('notes', [CrmNoteController::class, 'store'])
+                ->name('notes.store');
+            Route::post('notes/{note}/pin', [CrmNoteController::class, 'togglePin'])
+                ->name('notes.pin');
+            Route::delete('notes/{note}', [CrmNoteController::class, 'destroy'])
+                ->name('notes.destroy');
+
+            Route::get('import', [CrmImportController::class, 'index'])
+                ->middleware('can:crm.leads.manage')
+                ->name('import.index');
+            Route::post('import', [CrmImportController::class, 'store'])
+                ->middleware('can:crm.leads.manage')
+                ->name('import.store');
+
+            Route::get('booking-pages', [CrmBookingPageController::class, 'index'])
+                ->middleware('can:crm.activities.manage')
+                ->name('booking-pages.index');
+            Route::post('booking-pages', [CrmBookingPageController::class, 'store'])
+                ->middleware('can:crm.activities.manage')
+                ->name('booking-pages.store');
+            Route::post('booking-pages/{bookingPage}/toggle', [CrmBookingPageController::class, 'toggle'])
+                ->middleware('can:crm.activities.manage')
+                ->name('booking-pages.toggle');
+            Route::delete('booking-pages/{bookingPage}', [CrmBookingPageController::class, 'destroy'])
+                ->middleware('can:crm.activities.manage')
+                ->name('booking-pages.destroy');
 
             Route::prefix('notifications')->middleware('can:crm.dashboard.view')->group(function (): void {
                 Route::get('/', [CrmNotificationController::class, 'index'])
@@ -642,7 +742,239 @@ Route::prefix('admin')->group(function (): void {
                     ->name('notifications.read-all');
             });
         });
+
+        /*
+        |----------------------------------------------------------------------
+        | HelpDesk Suite (Frappe Helpdesk)
+        |----------------------------------------------------------------------
+        */
+        Route::prefix('helpdesk')->name('admin.helpdesk.')->group(function (): void {
+            Route::get('/', [HelpDeskDashboardController::class, 'index'])
+                ->middleware('can:helpdesk.dashboard.view')
+                ->name('dashboard');
+
+            Route::middleware('can:helpdesk.tickets.manage')->group(function (): void {
+                Route::get('tickets', [HelpDeskTicketController::class, 'index'])->name('tickets.index');
+                Route::get('tickets/create', [HelpDeskTicketController::class, 'create'])->name('tickets.create');
+                Route::post('tickets', [HelpDeskTicketController::class, 'store'])->name('tickets.store');
+                Route::post('tickets/bulk', [HelpDeskTicketController::class, 'bulkAction'])->name('tickets.bulk');
+                Route::post('tickets/views', [HelpDeskTicketController::class, 'saveView'])->name('tickets.views.store');
+                Route::get('tickets/{ticket}', [HelpDeskTicketController::class, 'show'])->name('tickets.show');
+                Route::put('tickets/{ticket}', [HelpDeskTicketController::class, 'update'])->name('tickets.update');
+                Route::delete('tickets/{ticket}', [HelpDeskTicketController::class, 'destroy'])->name('tickets.destroy');
+                Route::post('tickets/{ticket}/reply', [HelpDeskTicketController::class, 'reply'])->name('tickets.reply');
+                Route::post('tickets/{ticket}/replies/{reply}/pin', [HelpDeskTicketController::class, 'togglePinReply'])->name('tickets.replies.pin');
+                Route::post('tickets/{ticket}/replies/{reply}/react', [HelpDeskTicketController::class, 'toggleReaction'])->name('tickets.replies.react');
+                Route::post('tickets/{ticket}/merge', [HelpDeskTicketController::class, 'merge'])->name('tickets.merge');
+                Route::post('tickets/{ticket}/replies/{reply}/split', [HelpDeskTicketController::class, 'split'])->name('tickets.split');
+
+                Route::get('teams', [HelpDeskTeamController::class, 'index'])->name('teams.index');
+                Route::post('teams', [HelpDeskTeamController::class, 'store'])->name('teams.store');
+                Route::post('teams/{team}/members', [HelpDeskTeamController::class, 'syncMembers'])->name('teams.members');
+                Route::delete('teams/{team}', [HelpDeskTeamController::class, 'destroy'])->name('teams.destroy');
+                Route::post('agents/{user}/availability', [HelpDeskTeamController::class, 'updateAvailability'])->name('agents.availability');
+            });
+
+            Route::prefix('kb')->name('kb.')->middleware('can:helpdesk.kb.manage')->group(function (): void {
+                Route::get('/', [HelpDeskKnowledgeBaseController::class, 'index'])->name('index');
+                Route::get('articles/create', [HelpDeskKnowledgeBaseController::class, 'createArticle'])->name('articles.create');
+                Route::post('articles', [HelpDeskKnowledgeBaseController::class, 'storeArticle'])->name('articles.store');
+                Route::get('articles/{article}/edit', [HelpDeskKnowledgeBaseController::class, 'editArticle'])->name('articles.edit');
+                Route::put('articles/{article}', [HelpDeskKnowledgeBaseController::class, 'updateArticle'])->name('articles.update');
+                Route::delete('articles/{article}', [HelpDeskKnowledgeBaseController::class, 'destroyArticle'])->name('articles.destroy');
+                Route::post('categories', [HelpDeskKnowledgeBaseController::class, 'storeCategory'])->name('categories.store');
+                Route::delete('categories/{category}', [HelpDeskKnowledgeBaseController::class, 'destroyCategory'])->name('categories.destroy');
+            });
+
+            Route::middleware('can:helpdesk.settings.manage')->group(function (): void {
+                Route::get('sla', [HelpDeskSlaController::class, 'index'])->name('sla.index');
+                Route::post('sla/policies', [HelpDeskSlaController::class, 'storePolicy'])->name('sla.policies.store');
+                Route::post('sla/policies/{policy}/toggle', [HelpDeskSlaController::class, 'togglePolicy'])->name('sla.policies.toggle');
+                Route::post('sla/holiday-lists', [HelpDeskSlaController::class, 'storeHolidayList'])->name('sla.holiday-lists.store');
+                Route::post('sla/holiday-lists/{holidayList}/holidays', [HelpDeskSlaController::class, 'storeHoliday'])->name('sla.holidays.store');
+                Route::delete('sla/holidays/{holiday}', [HelpDeskSlaController::class, 'destroyHoliday'])->name('sla.holidays.destroy');
+
+                Route::get('saved-replies', [HelpDeskSavedReplyController::class, 'index'])->name('saved-replies.index');
+                Route::post('saved-replies', [HelpDeskSavedReplyController::class, 'store'])->name('saved-replies.store');
+                Route::delete('saved-replies/{savedReply}', [HelpDeskSavedReplyController::class, 'destroy'])->name('saved-replies.destroy');
+
+                Route::get('settings', [HelpDeskSettingsController::class, 'index'])->name('settings.index');
+                Route::put('settings', [HelpDeskSettingsController::class, 'update'])->name('settings.update');
+                Route::post('settings/types', [HelpDeskSettingsController::class, 'storeTicketType'])->name('settings.types.store');
+                Route::post('settings/templates', [HelpDeskSettingsController::class, 'storeTemplate'])->name('settings.templates.store');
+            });
+        });
+
+        /*
+        |----------------------------------------------------------------------
+        | ERP Suite (Frappe ERPNext)
+        |----------------------------------------------------------------------
+        */
+        Route::prefix('erp')->name('admin.erp.')->group(function (): void {
+            Route::get('/', [ErpDashboardController::class, 'index'])
+                ->middleware('can:erp.dashboard.view')
+                ->name('dashboard');
+            Route::get('reports', [ErpDashboardController::class, 'reports'])
+                ->middleware('can:erp.dashboard.view')
+                ->name('reports');
+
+            Route::middleware('can:erp.setup.manage')->prefix('setup')->name('setup.')->group(function (): void {
+                Route::get('/', [ErpSetupController::class, 'index'])->name('index');
+                Route::post('companies', [ErpSetupController::class, 'storeCompany'])->name('companies.store');
+                Route::post('fiscal-years', [ErpSetupController::class, 'storeFiscalYear'])->name('fiscal-years.store');
+                Route::post('cost-centers', [ErpSetupController::class, 'storeCostCenter'])->name('cost-centers.store');
+                Route::post('uoms', [ErpSetupController::class, 'storeUom'])->name('uoms.store');
+                Route::post('tax-templates', [ErpSetupController::class, 'storeTaxTemplate'])->name('tax-templates.store');
+            });
+
+            Route::middleware('can:erp.accounting.manage')->prefix('accounting')->name('accounting.')->group(function (): void {
+                Route::get('accounts', [ErpAccountController::class, 'chartOfAccounts'])->name('accounts.index');
+                Route::post('accounts', [ErpAccountController::class, 'storeAccount'])->name('accounts.store');
+
+                Route::get('journal-entries', [ErpAccountController::class, 'journalEntries'])->name('journal-entries.index');
+                Route::post('journal-entries', [ErpAccountController::class, 'storeJournalEntry'])->name('journal-entries.store');
+                Route::post('journal-entries/{journalEntry}/submit', [ErpAccountController::class, 'submitJournalEntry'])->name('journal-entries.submit');
+                Route::post('journal-entries/{journalEntry}/cancel', [ErpAccountController::class, 'cancelJournalEntry'])->name('journal-entries.cancel');
+
+                Route::get('payment-entries', [ErpAccountController::class, 'paymentEntries'])->name('payment-entries.index');
+                Route::post('payment-entries', [ErpAccountController::class, 'storePaymentEntry'])->name('payment-entries.store');
+                Route::post('payment-entries/{paymentEntry}/submit', [ErpAccountController::class, 'submitPaymentEntry'])->name('payment-entries.submit');
+            });
+
+            Route::middleware('can:erp.stock.manage')->prefix('stock')->name('stock.')->group(function (): void {
+                Route::get('items', [ErpStockController::class, 'items'])->name('items.index');
+                Route::post('items', [ErpStockController::class, 'storeItem'])->name('items.store');
+                Route::get('warehouses', [ErpStockController::class, 'warehouses'])->name('warehouses.index');
+                Route::post('warehouses', [ErpStockController::class, 'storeWarehouse'])->name('warehouses.store');
+                Route::get('entries', [ErpStockController::class, 'stockEntries'])->name('entries.index');
+                Route::post('entries', [ErpStockController::class, 'storeStockEntry'])->name('entries.store');
+                Route::post('entries/{stockEntry}/submit', [ErpStockController::class, 'submitStockEntry'])->name('entries.submit');
+            });
+
+            Route::middleware('can:erp.buying.manage')->prefix('buying')->name('buying.')->group(function (): void {
+                Route::get('suppliers', [ErpBuyingController::class, 'suppliers'])->name('suppliers.index');
+                Route::post('suppliers', [ErpBuyingController::class, 'storeSupplier'])->name('suppliers.store');
+
+                Route::get('purchase-orders', [ErpBuyingController::class, 'purchaseOrders'])->name('purchase-orders.index');
+                Route::post('purchase-orders', [ErpBuyingController::class, 'storePurchaseOrder'])->name('purchase-orders.store');
+                Route::post('purchase-orders/{purchaseOrder}/submit', [ErpBuyingController::class, 'submitPurchaseOrder'])->name('purchase-orders.submit');
+
+                Route::get('purchase-receipts', [ErpBuyingController::class, 'purchaseReceipts'])->name('purchase-receipts.index');
+                Route::post('purchase-receipts', [ErpBuyingController::class, 'storePurchaseReceipt'])->name('purchase-receipts.store');
+                Route::post('purchase-receipts/{purchaseReceipt}/submit', [ErpBuyingController::class, 'submitPurchaseReceipt'])->name('purchase-receipts.submit');
+
+                Route::get('purchase-invoices', [ErpBuyingController::class, 'purchaseInvoices'])->name('purchase-invoices.index');
+                Route::post('purchase-invoices', [ErpBuyingController::class, 'storePurchaseInvoice'])->name('purchase-invoices.store');
+                Route::post('purchase-invoices/{purchaseInvoice}/submit', [ErpBuyingController::class, 'submitPurchaseInvoice'])->name('purchase-invoices.submit');
+            });
+
+            Route::middleware('can:erp.selling.manage')->prefix('selling')->name('selling.')->group(function (): void {
+                Route::get('customers', [ErpSellingController::class, 'customers'])->name('customers.index');
+                Route::post('customers', [ErpSellingController::class, 'storeCustomer'])->name('customers.store');
+
+                Route::get('sales-orders', [ErpSellingController::class, 'salesOrders'])->name('sales-orders.index');
+                Route::post('sales-orders', [ErpSellingController::class, 'storeSalesOrder'])->name('sales-orders.store');
+                Route::post('sales-orders/{salesOrder}/submit', [ErpSellingController::class, 'submitSalesOrder'])->name('sales-orders.submit');
+
+                Route::get('delivery-notes', [ErpSellingController::class, 'deliveryNotes'])->name('delivery-notes.index');
+                Route::post('delivery-notes', [ErpSellingController::class, 'storeDeliveryNote'])->name('delivery-notes.store');
+                Route::post('delivery-notes/{deliveryNote}/submit', [ErpSellingController::class, 'submitDeliveryNote'])->name('delivery-notes.submit');
+
+                Route::get('sales-invoices', [ErpSellingController::class, 'salesInvoices'])->name('sales-invoices.index');
+                Route::post('sales-invoices', [ErpSellingController::class, 'storeSalesInvoice'])->name('sales-invoices.store');
+                Route::post('sales-invoices/{salesInvoice}/submit', [ErpSellingController::class, 'submitSalesInvoice'])->name('sales-invoices.submit');
+                Route::post('sales-invoices/{salesInvoice}/cancel', [ErpSellingController::class, 'cancelSalesInvoice'])->name('sales-invoices.cancel');
+            });
+
+            Route::middleware('can:erp.manufacturing.manage')->prefix('manufacturing')->name('manufacturing.')->group(function (): void {
+                Route::get('boms', [ErpManufacturingController::class, 'boms'])->name('boms.index');
+                Route::post('boms', [ErpManufacturingController::class, 'storeBom'])->name('boms.store');
+                Route::get('work-orders', [ErpManufacturingController::class, 'workOrders'])->name('work-orders.index');
+                Route::post('work-orders', [ErpManufacturingController::class, 'storeWorkOrder'])->name('work-orders.store');
+                Route::post('work-orders/{workOrder}/complete', [ErpManufacturingController::class, 'completeWorkOrder'])->name('work-orders.complete');
+            });
+
+            Route::middleware('can:erp.assets.manage')->prefix('assets')->name('assets.')->group(function (): void {
+                Route::get('/', [ErpAssetController::class, 'index'])->name('index');
+                Route::post('/', [ErpAssetController::class, 'store'])->name('store');
+                Route::post('{asset}/depreciate', [ErpAssetController::class, 'depreciate'])->name('depreciate');
+            });
+        });
+
+        /*
+        |--------------------------------------------------------------------------
+        | Drive (File Storage, Sharing & Documents)
+        |--------------------------------------------------------------------------
+        */
+        Route::middleware('can:drive.access')->prefix('drive')->name('admin.drive.')->group(function (): void {
+            Route::get('/', [DriveController::class, 'index'])->name('index');
+            Route::get('/shared', [DriveController::class, 'shared'])->name('shared');
+            Route::get('/favourites', [DriveController::class, 'favourites'])->name('favourites');
+            Route::get('/recents', [DriveController::class, 'recents'])->name('recents');
+            Route::get('/trash', [DriveController::class, 'trash'])->name('trash');
+            Route::get('/folders/{folder}', [DriveController::class, 'index'])->name('folder');
+
+            Route::post('/upload', [DriveItemController::class, 'upload'])->name('upload');
+            Route::post('/folders', [DriveItemController::class, 'createFolder'])->name('folders.store');
+            Route::post('/links', [DriveItemController::class, 'createLink'])->name('links.store');
+            Route::post('/documents', [DriveDocumentController::class, 'store'])->name('documents.store');
+            Route::get('/documents/{item}/edit', [DriveDocumentController::class, 'edit'])->name('documents.edit');
+            Route::patch('/documents/{item}', [DriveDocumentController::class, 'update'])->name('documents.update');
+            Route::post('/documents/{item}/revisions/{revision}/restore', [DriveDocumentController::class, 'restore'])->name('documents.restore');
+            Route::post('/documents/{item}/comments', [DriveDocumentController::class, 'storeComment'])->name('documents.comments.store');
+            Route::post('/documents/{item}/comments/{comment}/resolve', [DriveDocumentController::class, 'toggleResolveComment'])->name('documents.comments.resolve');
+            Route::post('/bulk/download', [DriveItemController::class, 'bulkDownload'])->name('bulk.download');
+            Route::post('/bulk/trash', [DriveItemController::class, 'bulkTrash'])->name('bulk.trash');
+
+            Route::patch('/items/{item}/rename', [DriveItemController::class, 'rename'])->name('items.rename');
+            Route::patch('/items/{item}/move', [DriveItemController::class, 'move'])->name('items.move');
+            Route::post('/items/{item}/favourite', [DriveItemController::class, 'toggleFavourite'])->name('items.favourite');
+            Route::post('/items/{item}/trash', [DriveItemController::class, 'trash'])->name('items.trash');
+            Route::post('/items/{item}/restore', [DriveItemController::class, 'restore'])->name('items.restore');
+            Route::delete('/items/{item}', [DriveItemController::class, 'destroy'])->name('items.destroy');
+            Route::get('/items/{item}/download', [DriveItemController::class, 'download'])->name('items.download');
+            Route::get('/items/{item}/preview', [DriveItemController::class, 'preview'])->name('items.preview');
+
+            Route::get('/items/{item}/share', [DriveShareController::class, 'show'])->name('share.show');
+            Route::post('/items/{item}/share/permissions', [DriveShareController::class, 'storePermission'])->name('share.permissions.store');
+            Route::delete('/items/{item}/share/permissions/{permission}', [DriveShareController::class, 'destroyPermission'])->name('share.permissions.destroy');
+            Route::post('/items/{item}/share/links', [DriveShareController::class, 'storeLink'])->name('share.links.store');
+            Route::delete('/items/{item}/share/links/{link}', [DriveShareController::class, 'destroyLink'])->name('share.links.destroy');
+
+            Route::post('/items/{item}/crm', [DriveCrmLinkController::class, 'store'])->name('crm.store');
+            Route::delete('/items/{item}/crm/{link}', [DriveCrmLinkController::class, 'destroy'])->name('crm.destroy');
+
+            Route::prefix('teams')->name('teams.')->group(function (): void {
+                Route::get('/', [DriveTeamController::class, 'index'])->name('index');
+                Route::post('/', [DriveTeamController::class, 'store'])->middleware('can:drive.teams.manage')->name('store');
+                Route::post('/{team}/members', [DriveTeamController::class, 'addMember'])->name('members.add');
+                Route::delete('/{team}/members/{member}', [DriveTeamController::class, 'removeMember'])->name('members.remove');
+                Route::patch('/{team}/quota', [DriveTeamController::class, 'updateQuota'])->middleware('can:drive.quotas.manage')->name('quota');
+            });
+        });
     });
+});
+
+Route::prefix('drive/s')->name('drive.public.')->group(function (): void {
+    Route::get('/{token}', [DrivePublicShareController::class, 'show'])->name('show');
+    Route::post('/{token}/unlock', [DrivePublicShareController::class, 'unlock'])->name('unlock');
+    Route::get('/{token}/download/{child?}', [DrivePublicShareController::class, 'download'])->name('download');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Public HelpDesk Knowledge Base & CSAT Feedback
+|--------------------------------------------------------------------------
+*/
+Route::prefix('help')->name('help.')->group(function (): void {
+    Route::get('/', [PublicKnowledgeBaseController::class, 'index'])->name('index');
+    Route::get('/search', [PublicKnowledgeBaseController::class, 'searchJson'])->name('search');
+    Route::get('/categories/{category:slug}', [PublicKnowledgeBaseController::class, 'category'])->name('category');
+    Route::get('/articles/{article:slug}.md', [PublicKnowledgeBaseController::class, 'markdown'])->name('article.markdown');
+    Route::get('/articles/{article:slug}', [PublicKnowledgeBaseController::class, 'article'])->name('article');
+    Route::post('/articles/{article}/vote', [PublicKnowledgeBaseController::class, 'vote'])->name('article.vote');
+    Route::get('/feedback/{token}', [PublicFeedbackController::class, 'show'])->name('feedback.show');
+    Route::post('/feedback/{token}', [PublicFeedbackController::class, 'submit'])->name('feedback.submit');
 });
 
 /*

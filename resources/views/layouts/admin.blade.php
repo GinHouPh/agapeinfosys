@@ -72,6 +72,7 @@
                     ['route' => 'admin.crm.deals.pipeline', 'active' => 'admin.crm.deals.pipeline', 'label' => 'Sales Pipeline', 'icon' => 'pipeline', 'permission' => 'crm.deals.manage'],
                     ['route' => 'admin.crm.activities.index', 'active' => 'admin.crm.activities.*', 'label' => 'Activities', 'icon' => 'activity', 'permission' => 'crm.activities.manage'],
                     ['route' => 'admin.crm.calendar.index', 'active' => 'admin.crm.calendar.*', 'label' => 'Calendar', 'icon' => 'calendar', 'permission' => 'crm.activities.manage'],
+                    ['route' => 'admin.crm.booking-pages.index', 'active' => 'admin.crm.booking-pages.*', 'label' => 'Booking Pages', 'icon' => 'calendar', 'permission' => 'crm.activities.manage'],
                     [
                         'key' => 'crm-communications',
                         'route' => 'admin.crm.communications.index',
@@ -93,7 +94,59 @@
                     ['route' => 'admin.crm.documents.index', 'active' => 'admin.crm.documents.*', 'label' => 'Documents', 'icon' => 'documents', 'permission' => 'crm.documents.manage'],
                     ['route' => 'admin.crm.campaigns.index', 'active' => 'admin.crm.campaigns.*', 'label' => 'Campaigns', 'icon' => 'plans', 'permission' => 'crm.marketing.manage'],
                     ['route' => 'admin.crm.automation.index', 'active' => 'admin.crm.automation.*', 'label' => 'Automation', 'icon' => 'automation', 'permission' => 'crm.marketing.manage'],
+                    ['route' => 'admin.crm.import.index', 'active' => 'admin.crm.import.*', 'label' => 'Import CSV', 'icon' => 'releases', 'permission' => 'crm.leads.manage'],
                     ['route' => 'admin.crm.reports.index', 'active' => 'admin.crm.reports.*', 'label' => 'CRM Reports', 'icon' => 'reports', 'permission' => 'crm.dashboard.view'],
+                ],
+            ],
+            'helpdesk' => [
+                'label' => 'HelpDesk',
+                'icon' => 'tickets',
+                'items' => [
+                    ['route' => 'admin.helpdesk.dashboard', 'active' => 'admin.helpdesk.dashboard', 'label' => 'Overview', 'icon' => 'reports', 'permission' => 'helpdesk.dashboard.view'],
+                    ['route' => 'admin.helpdesk.tickets.index', 'active' => 'admin.helpdesk.tickets.*', 'label' => 'Ticket Queue', 'icon' => 'tickets', 'permission' => 'helpdesk.tickets.manage'],
+                    ['route' => 'admin.helpdesk.kb.index', 'active' => 'admin.helpdesk.kb.*', 'label' => 'Knowledge Base', 'icon' => 'articles', 'permission' => 'helpdesk.kb.manage'],
+                    ['route' => 'admin.helpdesk.teams.index', 'active' => 'admin.helpdesk.teams.*', 'label' => 'Teams & Agents', 'icon' => 'users', 'permission' => 'helpdesk.tickets.manage'],
+                    ['route' => 'admin.helpdesk.sla.index', 'active' => 'admin.helpdesk.sla.*', 'label' => 'SLA & Holidays', 'icon' => 'automation', 'permission' => 'helpdesk.settings.manage'],
+                    ['route' => 'admin.helpdesk.saved-replies.index', 'active' => 'admin.helpdesk.saved-replies.*', 'label' => 'Saved Replies', 'icon' => 'messages', 'permission' => 'helpdesk.settings.manage'],
+                    ['route' => 'admin.helpdesk.settings.index', 'active' => 'admin.helpdesk.settings.*', 'label' => 'Settings', 'icon' => 'system', 'permission' => 'helpdesk.settings.manage'],
+                ],
+            ],
+            'erp' => [
+                'label' => 'ERP',
+                'icon' => 'business',
+                'items' => [
+                    ['route' => 'admin.erp.dashboard', 'active' => 'admin.erp.dashboard', 'label' => 'ERP Overview', 'icon' => 'dashboard', 'permission' => 'erp.dashboard.view'],
+                    ['route' => 'admin.erp.reports', 'active' => 'admin.erp.reports', 'label' => 'Financial Reports', 'icon' => 'reports', 'permission' => 'erp.dashboard.view'],
+                    ['route' => 'admin.erp.accounting.accounts.index', 'active' => 'admin.erp.accounting.accounts.*', 'label' => 'Chart of Accounts', 'icon' => 'invoices', 'permission' => 'erp.accounting.manage'],
+                    ['route' => 'admin.erp.accounting.journal-entries.index', 'active' => 'admin.erp.accounting.journal-entries.*', 'label' => 'Journal Entries', 'icon' => 'forms', 'permission' => 'erp.accounting.manage'],
+                    ['route' => 'admin.erp.accounting.payment-entries.index', 'active' => 'admin.erp.accounting.payment-entries.*', 'label' => 'Payment Entries', 'icon' => 'plans', 'permission' => 'erp.accounting.manage'],
+                    ['route' => 'admin.erp.selling.customers.index', 'active' => 'admin.erp.selling.customers.*', 'label' => 'Customers', 'icon' => 'users', 'permission' => 'erp.selling.manage'],
+                    ['route' => 'admin.erp.selling.sales-orders.index', 'active' => 'admin.erp.selling.sales-orders.*', 'label' => 'Sales Orders', 'icon' => 'orders', 'permission' => 'erp.selling.manage'],
+                    ['route' => 'admin.erp.selling.delivery-notes.index', 'active' => 'admin.erp.selling.delivery-notes.*', 'label' => 'Delivery Notes', 'icon' => 'releases', 'permission' => 'erp.selling.manage'],
+                    ['route' => 'admin.erp.selling.sales-invoices.index', 'active' => 'admin.erp.selling.sales-invoices.*', 'label' => 'Sales Invoices', 'icon' => 'invoices', 'permission' => 'erp.selling.manage'],
+                    ['route' => 'admin.erp.buying.suppliers.index', 'active' => 'admin.erp.buying.suppliers.*', 'label' => 'Suppliers', 'icon' => 'business', 'permission' => 'erp.buying.manage'],
+                    ['route' => 'admin.erp.buying.purchase-orders.index', 'active' => 'admin.erp.buying.purchase-orders.*', 'label' => 'Purchase Orders', 'icon' => 'orders', 'permission' => 'erp.buying.manage'],
+                    ['route' => 'admin.erp.buying.purchase-receipts.index', 'active' => 'admin.erp.buying.purchase-receipts.*', 'label' => 'Purchase Receipts', 'icon' => 'releases', 'permission' => 'erp.buying.manage'],
+                    ['route' => 'admin.erp.buying.purchase-invoices.index', 'active' => 'admin.erp.buying.purchase-invoices.*', 'label' => 'Purchase Invoices', 'icon' => 'invoices', 'permission' => 'erp.buying.manage'],
+                    ['route' => 'admin.erp.stock.items.index', 'active' => 'admin.erp.stock.items.*', 'label' => 'Items', 'icon' => 'products', 'permission' => 'erp.stock.manage'],
+                    ['route' => 'admin.erp.stock.warehouses.index', 'active' => 'admin.erp.stock.warehouses.*', 'label' => 'Warehouses & Stock', 'icon' => 'categories', 'permission' => 'erp.stock.manage'],
+                    ['route' => 'admin.erp.stock.entries.index', 'active' => 'admin.erp.stock.entries.*', 'label' => 'Stock Entries', 'icon' => 'activity', 'permission' => 'erp.stock.manage'],
+                    ['route' => 'admin.erp.manufacturing.boms.index', 'active' => 'admin.erp.manufacturing.boms.*', 'label' => 'Bills of Materials', 'icon' => 'pages', 'permission' => 'erp.manufacturing.manage'],
+                    ['route' => 'admin.erp.manufacturing.work-orders.index', 'active' => 'admin.erp.manufacturing.work-orders.*', 'label' => 'Work Orders', 'icon' => 'automation', 'permission' => 'erp.manufacturing.manage'],
+                    ['route' => 'admin.erp.assets.index', 'active' => 'admin.erp.assets.*', 'label' => 'Fixed Assets', 'icon' => 'cases', 'permission' => 'erp.assets.manage'],
+                    ['route' => 'admin.erp.setup.index', 'active' => 'admin.erp.setup.*', 'label' => 'ERP Setup', 'icon' => 'system', 'permission' => 'erp.setup.manage'],
+                ],
+            ],
+            'drive' => [
+                'label' => 'Drive',
+                'icon' => 'documents',
+                'items' => [
+                    ['route' => 'admin.drive.index', 'active' => ['admin.drive.index', 'admin.drive.folder'], 'label' => 'My Drive', 'icon' => 'documents', 'permission' => 'drive.access'],
+                    ['route' => 'admin.drive.shared', 'active' => 'admin.drive.shared', 'label' => 'Shared with Me', 'icon' => 'users', 'permission' => 'drive.access'],
+                    ['route' => 'admin.drive.teams.index', 'active' => 'admin.drive.teams.*', 'label' => 'Team Drives', 'icon' => 'business', 'permission' => 'drive.access'],
+                    ['route' => 'admin.drive.favourites', 'active' => 'admin.drive.favourites', 'label' => 'Favourites', 'icon' => 'plans', 'permission' => 'drive.access'],
+                    ['route' => 'admin.drive.recents', 'active' => 'admin.drive.recents', 'label' => 'Recents', 'icon' => 'activity', 'permission' => 'drive.access'],
+                    ['route' => 'admin.drive.trash', 'active' => 'admin.drive.trash', 'label' => 'Trash', 'icon' => 'system', 'permission' => 'drive.access'],
                 ],
             ],
             'inbox' => [
@@ -352,6 +405,9 @@
                 </div>
 
                 <div class="flex items-center gap-3">
+                    <button type="button" id="crm-cmd-trigger" class="tag hover:border-accent hover:text-accent" title="Search CRM (Ctrl+K)">
+                        Search <span class="ml-1 opacity-60">Ctrl+K</span>
+                    </button>
                     @php
                         $unreadCrmNotifications = auth()->check()
                             ? \App\Models\Crm\CrmNotification::query()->where('user_id', auth()->id())->whereNull('read_at')->count()
@@ -431,6 +487,8 @@
             @endforeach
         </nav>
     </div>
+
+    @include('admin.crm.partials.command-palette')
 
     @stack('scripts')
 </body>

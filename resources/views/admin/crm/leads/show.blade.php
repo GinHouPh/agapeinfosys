@@ -13,6 +13,14 @@
         </div>
 
         <div class="flex gap-2">
+            @if ($lead->website)
+                <form action="{{ route('admin.crm.enrich') }}" method="POST">
+                    @csrf
+                    <input type="hidden" name="subject_kind" value="lead">
+                    <input type="hidden" name="subject_id" value="{{ $lead->id }}">
+                    <button type="submit" class="tag hover:border-accent hover:text-accent">Enrich from Website</button>
+                </form>
+            @endif
             <a href="{{ route('admin.crm.leads.edit', $lead) }}" class="tag hover:border-accent hover:text-accent">Edit Lead</a>
             <form action="{{ route('admin.crm.leads.destroy', $lead) }}" method="POST" onsubmit="return confirm('Archive this lead?');">
                 @csrf @method('DELETE')
@@ -78,6 +86,8 @@
                     @endforelse
                 </ul>
             </section>
+
+            @include('admin.crm.partials.notes-and-sla', ['subject' => $lead, 'kind' => 'lead', 'showStatusHistory' => true])
         </div>
 
         <div class="space-y-6">

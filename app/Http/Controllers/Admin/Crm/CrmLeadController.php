@@ -65,6 +65,7 @@ class CrmLeadController extends Controller
             'summary' => $summary,
             'statuses' => CrmLeadStatus::cases(),
             'priorities' => CrmPriority::cases(),
+            'users' => User::query()->orderBy('name')->get(['id', 'name']),
             'search' => $search,
             'status' => $status,
             'priority' => $priority,
@@ -106,6 +107,8 @@ class CrmLeadController extends Controller
             'convertedDeal',
             'activities.assignee',
             'communications.sender',
+            'crmNotes.creator',
+            'statusLogs.changer',
         ]);
 
         return view('admin.crm.leads.show', [
@@ -143,6 +146,31 @@ class CrmLeadController extends Controller
         return redirect()
             ->route('admin.crm.leads.index')
             ->with('status', 'Lead archived.');
+    }
+
+    public function bulk(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:crm_leads,id'],
+            'action' => ['required', 'in:assign,status,delete'],
+            'assigned_to' => ['nullable', 'exists:users,id'],
+            'status' => ['nullable', Rule::enum(CrmLeadStatus::class)],
+        ]);
+
+        $query = CrmLead::query()->whereIn('id', $validated['ids']);
+
+        if ($validated['action'] === 'assign') {
+            $query->update(['assigned_to' => $validated['assigned_to'] ?? null]);
+        } elseif ($validated['action'] === 'status' && ! empty($validated['status'])) {
+            foreach ($query->get() as $lead) {
+                $lead->update(['status' => $validated['status']]);
+            }
+        } elseif ($validated['action'] === 'delete') {
+            $query->delete();
+        }
+
+        return back()->with('status', 'Bulk action applied to '.count($validated['ids']).' leads.');
     }
 
     public function convert(Request $request, CrmLead $lead): RedirectResponse

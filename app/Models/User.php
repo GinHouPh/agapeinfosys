@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Crm\CrmTicket;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -141,5 +142,13 @@ class User extends Authenticatable implements MustVerifyEmail
     public function subscriptions(): HasMany
     {
         return $this->hasMany(Subscription::class, 'email', 'email');
+    }
+
+    /**
+     * Support tickets assigned to this agent.
+     */
+    public function assignedTickets(): HasMany
+    {
+        return $this->hasMany(CrmTicket::class, 'assigned_to');
     }
 }
